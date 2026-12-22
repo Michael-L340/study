@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>交易学习</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#15110e" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="交易学习">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage"><div id="app" data-mode="phone">
+  <aside id="side"></aside>
+  <main id="main"><p class="loading">正在打开……</p></main>
+  <nav id="tabs" aria-label="主导航"></nav>
+  <div id="sheet" hidden></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</div></div>
+<script>
+/* 有文件没取到时也要有个说法，不能一直停在「正在打开」 */
+window.bootTimer = setTimeout(function () { document.getElementById('main').innerHTML = '<p class="loading">网站没载完整，多半是网络不通，看看翻墙开了没有。<br><br><button class="b" onclick="location.reload()">再试一次</button></p>'; }, 15000);
+</script>
+<script src="version.js"></script>
+<script src="js/merge.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/local.js"></script>
+<script src="js/github.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>
