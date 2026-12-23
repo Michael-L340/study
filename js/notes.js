@@ -9,7 +9,7 @@ const Notes = (() => {
   function row(n, mini, here) {
     const nm = Store.name(n.on), mark = n.kind === 'mark';
     return `<li class="nr${mark ? ' mk' : ''}" data-note="${n.id}"><button type="button" class="nm" data-open><span class="np num">${posHtml(n)}</span><span class="nt">
-      ${Merge.conflicts(n).length ? '<span class="two" data-both>另一台设备也改过，点开选一份</span>' : ''}${n.text ? `<b class="tx">${esc(n.text)}</b>` : mark ? `<b class="tx">${UI.icon('mark')}书签</b>` : `<b class="tx no">${noText(n)}</b>`}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}${n.rect && here !== 'page' ? `<span class="crop" data-crop="${esc(JSON.stringify([n.on, n.page, n.rect]))}"></span>` : ''}
+      ${Merge.conflicts(n).length ? '<span class="two" data-both>另一台设备也改过，点开选一份</span>' : ''}${n.text ? `<b class="tx">${esc(n.text)}</b>` : mark ? `<b class="tx">${UI.icon('mark')}书签</b>` : `<b class="tx no">${noText(n)}</b>`}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}${n.rect && !n.quote && here !== 'page' ? `<span class="crop" data-crop="${esc(JSON.stringify([n.on, n.page, n.rect]))}"></span>` : ''}
       ${here ? '' : `<small>${mini || S.sort === 'time' ? esc(Store.isVideo(n.on) ? nm.s + '：' + nm.t : '《' + nm.t + '》') + '，' : ''}${UI.when(n.created)}</small>`}</span></button>
       ${mini ? '' : `<span class="nx"><button type="button" class="ib" data-edit aria-label="改这条">${UI.icon('pen')}</button><button type="button" class="ib" data-del aria-label="删这条">${UI.icon('trash')}</button></span>`}</li>`;
   }

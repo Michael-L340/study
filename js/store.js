@@ -14,7 +14,7 @@ const Store = (() => {
   const device = /iPhone|iPad|Android/i.test(navigator.userAgent) ? '手机' : '电脑';
 
   let prog = Merge.empty(), notes = Merge.empty();
-  const prefs = { rate: 1, zoom: 1, zoomD: 1, toc: V, sort: 'route', kind: 'all' };
+  const prefs = { rate: 1, zoom: 1, zoomD: 1, big: true, bigD: false, fs: 21, toc: V, sort: 'route', kind: 'all' };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s?.prog?.items && s?.notes?.items) { prog = s.prog; notes = s.notes; Object.assign(prefs, s.prefs); }

@@ -511,3 +511,77 @@ button.nm:hover .tx{text-decoration:underline;text-underline-offset:4px}
 .door details{width:min(420px,88vw);font-size:15px;color:var(--dim)}
 .door summary{min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:underline;text-underline-offset:4px;list-style:none}
 .door details .in-key{margin-top:12px;width:100%}
+
+/* ---------- 大字版：照书的样子排 ---------- */
+.flow{max-width:760px;margin:0 auto;padding:18px 0 0;background:var(--paper);font-size:var(--fs,21px);line-height:1.8;overflow-wrap:anywhere;text-align:justify;hanging-punctuation:allow-end}
+.flow[lang=en]{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;overflow-wrap:break-word;text-align:left;hyphens:auto}
+.desk:has(.flow){background:var(--paper)}
+.fp{position:relative;padding:0 20px}
+.fp>p{margin:0 0 .5em;text-indent:2em}
+.flow[lang=en] .fp>p{margin-bottom:.8em;text-indent:0}
+.fp>h3{margin:1.5em 0 .6em;font-size:1.1em;line-height:1.4;text-align:left;text-wrap:pretty}
+.fp>.h0{font-size:1.42em;margin:1.7em 0 .8em}
+.fp>.h1{font-size:1.2em}
+.fp>.h3{font-size:.76em;font-weight:400;color:var(--dim);margin:2em 0 .3em}
+.fp>h3+h3{margin-top:.5em}
+.fp:first-child>:first-child{margin-top:0}
+.flow .fp>.li,.flow .fp>.nu{position:relative;text-indent:0;padding-left:calc(1.05em + var(--d,0)*.9em)}
+.flow .fp>.nu{padding-left:1.25em;text-indent:-1.25em}
+.fp>.li::before{content:"";position:absolute;left:calc(.28em + var(--d)*.9em);top:.78em;width:.26em;height:.26em;border-radius:50%;background:var(--dim)}
+.flow .fp>.cap{font-size:.78em;line-height:1.55;color:var(--dim);text-indent:0;text-align:center;text-wrap:balance;margin:-.3em 0 1.6em}
+.flow .fp>.toc{display:flex;align-items:baseline;gap:1em;text-indent:0;text-align:left;font-size:.86em;line-height:1.5;margin:0;padding:.5em 0;border-bottom:1px solid var(--line)}
+.toc span{flex:1;min-width:0}
+.toc .num{font-weight:400;color:var(--dim)}
+.toc[data-hop]{cursor:pointer}
+.jn{display:block;height:0}
+.tb{margin:.4em 0 1.1em;font-size:.82em;line-height:1.5;text-align:left}
+.tb.wide{overflow-x:auto}
+.tb.wide table{width:max-content;min-width:100%}
+.tb.wide td{max-width:11em}
+.tb table{width:100%;border-collapse:collapse}
+.tb td{padding:.55em .5em;border:1px solid var(--line);vertical-align:top;overflow-wrap:break-word}
+.tb tr:first-child td{border-top:2px solid var(--ink)}
+.tb tr:last-child td{border-bottom:2px solid var(--ink)}
+.fp figure{position:relative;overflow:hidden;max-width:calc(100% + 24px);margin:.5em auto .9em;background:#fff;cursor:zoom-in}
+.fp figure.full{width:calc(100% + 24px);margin-inline:-12px}
+#app:is([data-mode=desk],[data-mode=wide]) .fp figure.full{width:100%;margin-inline:0}
+.fp figure img,.zi img{position:absolute;display:block;max-width:none}
+.fp figure.miss{display:grid;place-content:center;color:#6a635c;font-size:16px}
+.sb,.sx{font-weight:700}.sr{font-weight:400}.sr,.sx{color:var(--redink)}
+.fp .hit{outline:2.5px solid var(--red);outline-offset:4px;border-radius:7px 3px 8px 4px;cursor:pointer}
+.fp .hit.lit,.fp .aim{outline:3px solid var(--red);outline-offset:4px;border-radius:7px 3px 8px 4px;background:var(--tint)}
+.fp.flag::after{content:"";position:absolute;right:3px;top:.3em;width:13px;height:24px;background:var(--red);clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%)}
+.picking .view{touch-action:pan-y!important}
+.picking [data-b]{cursor:pointer}
+.aa{display:block;height:22px;line-height:22px;font-weight:700}
+.a1{font-size:15px}.a2{font-size:24px}
+.sw,.stat{display:none}
+
+/* 手机上：满屏都是书。点一下出工具栏，往下看就收起 */
+#app:is([data-mode=phone],[data-mode=land]) .bp :is(.vt,.ctl,.acts){position:absolute;z-index:3;left:0;right:0;background:var(--paper);transition:transform .2s ease-out,visibility .2s}
+#app:is([data-mode=phone],[data-mode=land]) .bp .vt{top:0;border-bottom:1px solid var(--line)}
+#app:is([data-mode=phone],[data-mode=land]) .bp:has(.rvh:not(:empty)) .vt{display:none}
+#app:is([data-mode=phone],[data-mode=land]) .bp .acts{bottom:0}
+#app[data-mode=phone] .bp .ctl{bottom:58px}
+#app:is([data-mode=phone],[data-mode=land]) .bp.bare .vt{transform:translateY(-102%);visibility:hidden}
+#app:is([data-mode=phone],[data-mode=land]) .bp.bare :is(.ctl,.acts){transform:translateY(180%);visibility:hidden}
+#app:is([data-mode=phone],[data-mode=land]) .bp .vt .ib[data-do=find]{display:none}
+#app:is([data-mode=phone],[data-mode=land]) .sw:not([hidden]){display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border:1px solid var(--dim);border-radius:var(--r);font-size:14px;white-space:nowrap}
+#app:is([data-mode=phone],[data-mode=land]) .stat{display:flex;gap:16px;justify-content:space-between;flex:none;margin:0;padding:3px 20px 5px;font-size:12px;line-height:18px;color:var(--dim)}
+.stat .sc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app[data-mode=phone] .bp.bare.pop .nb{bottom:0}
+#app[data-mode=land] .bp{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
+#app[data-mode=land] .bp :is(.rvh,.desk,.stat){grid-column:1}
+#app[data-mode=land] .bp .rvh{grid-row:1}
+#app[data-mode=land] .bp .desk{grid-row:2}
+#app[data-mode=land] .bp .stat{grid-row:3}
+#app[data-mode=land] .bp .acts{left:auto;top:0;width:92px;border-left:1px solid var(--line)}
+#app[data-mode=land] .bp .vt{right:92px}
+#app[data-mode=land] .bp.bare .acts{transform:translateX(102%)}
+#app[data-mode=land] .bp .guide{position:absolute;z-index:3;right:0;top:0;bottom:0;width:112px}
+@media (prefers-reduced-motion:reduce){.bp :is(.vt,.ctl,.acts){transition:none!important}}
+.zoomer{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;background:var(--night)}
+.zv{flex:1;min-height:0;overflow:auto;display:grid;touch-action:pan-x pan-y;overscroll-behavior:contain;cursor:zoom-in}
+.zi{position:relative;overflow:hidden;margin:auto;background:#fff}
+.zoomer .btns{flex:none;display:flex;gap:10px;justify-content:space-between;padding:10px 14px;color:var(--moon)}
+.zoomer .b{border-color:var(--seam)}
