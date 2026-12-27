@@ -67,8 +67,8 @@ const App = (() => {
     if (at.v === 'toc') return `<h2>学习路线</h2><ol>${Store.C.route.map((r, i) => { const s = Store.routeStat(r), on = r.id === Store.prefs.toc || r.books?.includes(Store.prefs.toc); return `<li><button type="button" class="${on ? 'cur' : ''}" data-toc="${r.id}"><span class="tick">${UI.state(s.over, s.f)}</span><span class="tt">${esc(r.t)}</span></button></li>`; }).join('')}</ol>`;
     if (at.v === 'notes') return Notes.sources();
     if (Store.isVideo(id)) {
-      const s = Store.C.stages[Store.L[id].stage];
-      return `<h2>${esc(s.t)}<button type="button" data-toc="${Store.V}">全部${Store.lessons.length}集</button></h2><ol>${s.items.map(x => `<li><button type="button" class="${x.id === id && at.v === 'video' ? 'cur' : ''}" data-go="${x.id}"><span class="tick">${UI.state(Store.done(x.id), Store.frac(x.id))}</span><span class="tt"><span class="num">${x.n}</span>${esc(x.t)}</span></button></li>`).join('')}</ol>`;
+      const sr = Store.seriesOf(id), s = sr.stages[Store.L[id].stage];
+      return `<h2>${esc(s.t)}<button type="button" data-toc="${sr.id}">全部${sr.lessons.length}集</button></h2><ol>${s.items.map(x => `<li><button type="button" class="${x.id === id && at.v === 'video' ? 'cur' : ''}" data-go="${x.id}"><span class="tick">${UI.state(Store.done(x.id), Store.frac(x.id))}</span><span class="tt"><span class="num">${x.n}</span>${esc(x.t)}</span></button></li>`).join('')}</ol>`;
     }
     const b = Store.B[id], here = Store.chapterAt(id, at.v === 'book' ? page?.page?.() || at.page : Store.posOf(id));
     return `<h2>${esc(b.title)}</h2><ol>${b.toc.map(c => `<li><button type="button" class="lv${Math.min(3, c[2] || 1)}${c === here ? ' cur' : ''}" data-go="${id}-p${c[1]}"><span class="tt">${esc(c[0])}</span><span class="num">${c[1]}</span></button></li>`).join('')}</ol>`;
@@ -115,7 +115,7 @@ const App = (() => {
   });
   /** 返回上一层：从哪来回哪去；目录会停在这一集 */
   const up = () => {
-    go('toc-' + (at.v === 'video' ? Store.V : at.id), { focus: at.id });
+    go('toc-' + (at.v === 'video' ? Store.L[at.id].in : at.id), { focus: at.id });
   };
   const back = () => (review ? onReview('back') : from === 'home' ? go('home') : from === 'notes' ? go('notes', { back: '' }) : up());
   addEventListener('keydown', e => {

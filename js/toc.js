@@ -6,9 +6,9 @@ const Toc = (() => {
   const lesson = (x, cur, cnt) => `<li class="ls${x.id === cur ? ' cur' : ''}" id="ls-${x.id}"><button type="button" class="tick" data-tick="${x.id}" aria-pressed="${Store.done(x.id)}" aria-label="第${x.n}集，${Store.done(x.id) ? '看过，点一下改成没看' : '没看，点一下标成看过'}">${UI.state(Store.done(x.id), Store.frac(x.id))}</button>
     <button type="button" class="lk" data-go="${x.id}"><span class="num">${x.n}</span><span class="tt">${esc(x.t)}${x.sub ? '' : '<small>没有字幕</small>'}</span>${flag(cnt[x.id])}<span class="len">${UI.span(x.d)}</span></button></li>`;
 
-  function lessons(q, cur, cnt) {
+  function lessons(sr, q, cur, cnt) {
     let hit = 0;
-    const html = Store.C.stages.map((s, i) => {
+    const html = sr.stages.map((s, i) => {
       const xs = q ? s.items.filter(x => (x.t + x.o + x.n).toLowerCase().includes(q)) : s.items;
       if (!xs.length) return '';
       hit += xs.length;
@@ -42,7 +42,7 @@ const Toc = (() => {
 
   /** 在别处看过一部分：到第几集为止，一次标完。点之前写明会新标几个 */
   function many(id, to) {
-    const video = id === Store.V, max = video ? Store.lessons.length : Store.B[id].pages, u = video ? '集' : '页';
+    const video = !!Store.series[id], max = video ? Store.series[id].lessons.length : Store.B[id].pages, u = video ? '集' : '页';
     UI.sheet(`前面的都看过了`, `<p>在别处看过的，不用一${u}一${u}点。</p>
       <p class="range"><label for="mk">第1${u}到第</label><input id="mk" type="number" inputmode="numeric" min="1" max="${max}" value="${to}" autofocus><span>${u}，都标成看过</span></p>
       <p class="btns"><button type="button" class="b red" data-ok></button><button type="button" class="b" data-x>不标了</button></p>`, el => {
@@ -63,28 +63,28 @@ const Toc = (() => {
     if (!Store.C.route.some(x => x.id === id) && !Store.B[id]) id = Store.V;
     Store.setPref('toc', id);
     const r = Store.C.route.find(x => x.id === id) || Store.C.route.find(x => x.books?.includes(id)), vol = r.id !== id;
-    const book = Store.B[id], video = id === Store.V, series = !!r.books && !vol;
+    const book = Store.B[id], video = Store.series[id], series = !!r.books && !vol;
     el.innerHTML = `<section class="toc scroll">${App.topbar()}<header class="th"><div class="tw">
         ${vol ? `<button type="button" class="up" data-toc="${r.id}">${UI.icon('left')}${esc(r.t)}</button>` : ''}
         <h1><button type="button" class="pick" aria-haspopup="dialog">${esc(book ? book.title : r.t)}${UI.icon('down')}</button></h1><p class="sum"></p></div>
         <div class="tools">${series ? '' : `<label class="find">${UI.icon('search')}<input id="toc-q" type="search" placeholder="${video ? '搜标题' : '搜章节名'}" autocomplete="off"></label><button type="button" class="b" data-many>前面的都看过了</button>`}</div></header>
-      ${video ? `<div class="note"><p>${esc(Store.C.video.note)}</p><button type="button" class="b" data-cur></button></div>` : ''}<div class="lists"></div></section>`;
+      ${video ? `<div class="note"><p>${esc(video.note)}</p><button type="button" class="b" data-cur></button></div>` : ''}<div class="lists"></div></section>`;
     const sc = $('.toc', el), q = $('#toc-q', el);
     const draw = () => {
       const s = book ? { n: Store.done(id) ? book.pages : Store.pagesRead(id), of: book.pages, unit: '页' } : Store.routeStat(r), cur = Store.resume(), cnt = counts(), k = (q?.value || '').trim().toLowerCase();
-      App.paint($('.sum', el), video ? `共${s.of}集，${UI.span(Store.lessons.reduce((a, x) => a + x.d, 0))}。看过<span class="num">${s.n}</span>集。` : `共${s.of}页${r.books && !vol ? '，' + r.books.length + '本' : ''}。看过<span class="num">${s.n}</span>页。`);
-      const j = $('[data-cur]', el); if (j) { j.hidden = !Store.L[cur]; if (Store.L[cur]) App.paint(j, `跳到第${Store.L[cur].n}集${UI.icon('down')}`); }
-      App.paint($('.lists', el), video ? lessons(k, cur, cnt) : series ? volumes(r) : chapters(id, k, cnt));
+      App.paint($('.sum', el), video ? `共${s.of}集，${UI.span(video.lessons.reduce((a, x) => a + x.d, 0))}。看过<span class="num">${s.n}</span>集。` : `共${s.of}页${r.books && !vol ? '，' + r.books.length + '本' : ''}。看过<span class="num">${s.n}</span>页。`);
+      const j = $('[data-cur]', el); if (j) { j.hidden = Store.L[cur]?.in !== id; if (!j.hidden) App.paint(j, `跳到第${Store.L[cur].n}集${UI.icon('down')}`); }
+      App.paint($('.lists', el), video ? lessons(video, k, cur, cnt) : series ? volumes(r) : chapters(id, k, cnt));
     };
     draw();
     q?.addEventListener('input', draw);
     $('.pick', el).onclick = pick;
-    el.querySelector('[data-many]')?.addEventListener('click', () => many(id, video ? Math.max(1, Store.L[Store.resume()] ? Store.L[Store.resume()].n - 1 : Store.lessons.findLastIndex(x => Store.done(x.id)) + 1) : Math.max(1, Store.posOf(id) - 1)));
+    el.querySelector('[data-many]')?.addEventListener('click', () => many(id, video ? Math.max(1, Store.L[Store.resume()]?.in === id ? Store.L[Store.resume()].n - 1 : video.lessons.findLastIndex(x => Store.done(x.id)) + 1) : Math.max(1, Store.posOf(id) - 1)));
     $('.lists', el).addEventListener('click', e => {
       const t = e.target.closest('[data-tick]'); if (!t) return;
       const x = Store.L[t.dataset.tick], v = !Store.done(x.id); Store.setDone(x.id, v);
-      const before = v ? Store.upTo(Store.V, x.n).length : 0;
-      UI.toast(`第${x.n}集标成${v ? '看过' : '没看'}了`, before ? { t: `前面还有${before}集没标`, do: () => many(Store.V, x.n) } : null);
+      const before = v ? Store.upTo(id, x.n).length : 0;
+      UI.toast(`第${x.n}集标成${v ? '看过' : '没看'}了`, before ? { t: `前面还有${before}集没标`, do: () => many(id, x.n) } : null);
     });
     const see = x => { const row = x && $('#ls-' + x, el); if (row) sc.scrollTop = Math.max(0, row.offsetTop - sc.clientHeight * .4); return !!row; };
     el.querySelector('[data-cur]')?.addEventListener('click', () => { if (q.value) { q.value = ''; draw(); } see(Store.resume()); });

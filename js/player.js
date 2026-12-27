@@ -64,5 +64,21 @@ const Player = (() => {
       destroy() { gone = true; clearInterval(poll); clearTimeout(slow); try { p?.destroy(); } catch { /* 还没载完 */ } host.innerHTML = ''; },
     };
   }
-  return { cues, open: youtube };
+
+  /* B站的内嵌播放器。它不往外报播到第几秒，也不听外面的暂停和跳转，能做的只有：从第几秒开始重新打开。
+     所以time()是最近一次点开的地方；guess()按时间往后估，只拿来当「写在第几分几秒」的初始值。 */
+  function bili(host, x, { start, on }) {
+    let last = start, t0 = 0, f; const finger = matchMedia('(hover:none)').matches; // 手机不让自动放，要再点一下画面才开始
+    const load = play => { host.innerHTML = `<iframe src="https://player.bilibili.com/player.html?isOutside=true&bvid=${x.bv}&p=${x.p || 1}&t=${Math.floor(last)}&autoplay=${play ? 1 : 0}&danmaku=0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-presentation" title="B站播放器"></iframe>`; f = host.firstChild; t0 = play && !finger ? Date.now() : 0; };
+    // 手指点进播放器，就当从这时开始放
+    const tapped = () => setTimeout(() => { if (!t0 && document.activeElement === f) { t0 = Date.now(); on.begin?.(); } });
+    addEventListener('blur', tapped); load(false); on.state('pause');
+    return {
+      kind: 'bili', time: () => last, seen: () => last, dur: () => x.d, playing: () => false, guess: () => Math.min(x.d, last + (t0 ? (Date.now() - t0) / 1000 : 0)),
+      play() { load(true); on.begin?.(); }, pause() {}, rate() {}, full() {}, set(t) { last = t; t0 = Date.now(); on.tick(t); },
+      seek(t, play) { last = clamp(t, 0, x.d); load(play); on.tick(last); if (play) on.begin?.(); },
+      destroy() { removeEventListener('blur', tapped); host.innerHTML = ''; },
+    };
+  }
+  return { cues, open: (host, x, o) => (Store.seriesOf(x.id).host === 'bili' ? bili : youtube)(host, x, o) };
 })();

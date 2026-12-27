@@ -1,12 +1,19 @@
 /* 学习记录的唯一读写口：路线、看到哪、看过没看过、批注和书签、同步。
    合并规则在 merge.js，这里不另写一套。 */
 const Store = (() => {
-  const C = window.CATALOG, KEY = 'study-1', V = C.video.id;
-  const lessons = [], L = {}, B = C.books, routeAt = {};
-  C.stages.forEach((s, i) => s.items.forEach(x => { x.stage = i; lessons.push(x); L[x.id] = x; }));
+  // 视频系列可以有好几个：第一个在video和stages里，后加的在extra里（老版本的网站不认识extra，会跳过，不会出错）
+  const C0 = window.CATALOG, more = C0.extra || [], KEY = 'study-1', V = C0.video.id;
+  const C = { ...C0, route: [...C0.route, ...more.map(({ id, t, s }) => ({ id, t, s, kind: 'video' }))] };
+  const lessons = [], L = {}, B = C.books, routeAt = {}, series = {};
+  for (const s of [{ ...C.video, stages: C.stages }, ...more]) {
+    series[s.id] = { ...s, lessons: [] };
+    s.stages.forEach((g, i) => g.items.forEach(x => { x.stage = i; x.in = s.id; lessons.push(x); series[s.id].lessons.push(x); L[x.id] = x; }));
+  }
+  /** 这一集属于哪个系列 */
+  const seriesOf = id => series[L[id]?.in];
   /** 从头到尾的一条直线：一本看完再看下一本 */
   const flat = C.route.flatMap((r, i) => {
-    const ids = r.kind === 'video' ? lessons.map(x => x.id) : r.books || [r.id];
+    const ids = r.kind === 'video' ? series[r.id].lessons.map(x => x.id) : r.books || [r.id];
     ids.forEach(id => { routeAt[id] = i; });
     return ids;
   });
@@ -70,12 +77,12 @@ const Store = (() => {
   /** 学了多少，0到1 */
   const frac = id => done(id) ? 1 : isVideo(id) ? (lenOf(id) ? clamp(posOf(id) / lenOf(id), 0, .99) : 0) : pagesRead(id) / B[id].pages;
   const routeStat = r => {
-    if (r.kind === 'video') { const n = lessons.filter(x => done(x.id)).length; return { n, of: lessons.length, unit: '集', f: n / lessons.length, over: n === lessons.length }; }
+    if (r.kind === 'video') { const xs = series[r.id].lessons, n = xs.filter(x => done(x.id)).length; return { n, of: xs.length, unit: '集', f: n / xs.length, over: n === xs.length }; }
     const ids = r.books || [r.id], of = ids.reduce((s, i) => s + B[i].pages, 0);
     const n = ids.reduce((s, i) => s + (item(i)?.done?.v ? B[i].pages : pagesRead(i)), 0);
     return { n, of, unit: '页', f: n / of, over: ids.every(done) };
   };
-  const name = id => L[id] ? { t: L[id].t, s: `${C.video.s}第${L[id].n}集` } : { t: (B[id].series || '') + B[id].title, s: '书' };
+  const name = id => L[id] ? { t: L[id].t, s: `${seriesOf(id).s}第${L[id].n}集` } : { t: (B[id].series || '') + B[id].title, s: '书' };
   /** 这条路线上，id之后第一个没看完的；后面都看完了就从头找 */
   const nextTodo = id => {
     const i = id in flatAt ? flatAt[id] : -1;
@@ -114,10 +121,10 @@ const Store = (() => {
   const setDone = (id, v) => { if (done(id) === v && item(id)?.done) return; prog = Merge.setDone(prog, id, v, { type: isVideo(id) ? 'video' : 'book', now: now() }); changed(); };
   const setPages = (id, a, b, v) => { prog = Merge.setPages(prog, id, a, b, v, { now: now() }); changed(); };
   /** 「到这里为止都标成看过」：只标还没标过的 */
-  const upTo = (id, n) => id === V ? lessons.slice(0, n).filter(x => !done(x.id)).map(x => x.id) : Array.from({ length: n }, (_, i) => i + 1).filter(p => !pageRead(id, p));
+  const upTo = (id, n) => series[id] ? series[id].lessons.slice(0, n).filter(x => !done(x.id)).map(x => x.id) : Array.from({ length: n }, (_, i) => i + 1).filter(p => !pageRead(id, p));
   const markUpTo = (id, n) => {
-    for (const x of upTo(id, n)) prog = id === V ? Merge.setDone(prog, x, true, { type: 'video', now: now() }) : Merge.setPages(prog, id, x, x, 1, { now: now() });
-    if (id !== V && n >= B[id].pages && !done(id)) prog = Merge.setDone(prog, id, true, { type: 'book', now: now() });
+    for (const x of upTo(id, n)) prog = series[id] ? Merge.setDone(prog, x, true, { type: 'video', now: now() }) : Merge.setPages(prog, id, x, x, 1, { now: now() });
+    if (!series[id] && n >= B[id].pages && !done(id)) prog = Merge.setDone(prog, id, true, { type: 'book', now: now() });
     changed();
   };
 
@@ -229,7 +236,7 @@ const Store = (() => {
   const setPref = (k, v) => { prefs[k] = v; save(); };
 
   return {
-    C, V, L, B, lessons, flat, flatAt, routeAt, item, isVideo, done, pageRead, pagesRead, posOf, spotOf, lenOf, frac, routeStat, name, nextTodo, resume, chapterAt,
+    C, V, L, B, lessons, series, seriesOf, flat, flatAt, routeAt, item, isVideo, done, pageRead, pagesRead, posOf, spotOf, lenOf, frac, routeStat, name, nextTodo, resume, chapterAt,
     setPos, watch, setDone, setPages, upTo, markUpTo,
     live, trash, byPlace, notesOn, note, newId, addNote, setDraft, loadDraft, editNote, removeNote, restoreNote, chooseNote,
     Sync, flush, setPref,

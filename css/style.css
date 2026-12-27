@@ -530,9 +530,9 @@ button.nm:hover .tx{text-decoration:underline;text-underline-offset:4px}
 .fp>.li::before{content:"";position:absolute;left:calc(.28em + var(--d)*.9em);top:.78em;width:.26em;height:.26em;border-radius:50%;background:var(--dim)}
 .flow .fp>.cap{font-size:.78em;line-height:1.55;color:var(--dim);text-indent:0;text-align:center;text-wrap:balance;margin:-.3em 0 1.6em}
 .flow .fp>.toc{display:flex;align-items:baseline;gap:1em;text-indent:0;text-align:left;font-size:.86em;line-height:1.5;margin:0;padding:.5em 0;border-bottom:1px solid var(--line)}
-.toc span{flex:1;min-width:0}
-.toc .num{font-weight:400;color:var(--dim)}
-.toc[data-hop]{cursor:pointer}
+.flow .toc span{flex:1;min-width:0}
+.flow .toc .num{font-weight:400;color:var(--dim)}
+.flow .toc[data-hop]{cursor:pointer}
 .jn{display:block;height:0}
 .tb{margin:.4em 0 1.1em;font-size:.82em;line-height:1.5;text-align:left}
 .tb.wide{overflow-x:auto}
@@ -633,3 +633,15 @@ button.nm:hover .tx{text-decoration:underline;text-underline-offset:4px}
 #app[data-mode=land] .pickbar .say{margin:0}
 #app[data-mode=land] .pickbar .say>span:last-child{display:none}
 #app[data-mode=land] .away{padding:4px 14px}
+
+/* ---------- 用B站播放器的视频：它自己带进度条和倍速，这边只留能用的 ---------- */
+.vp.bili .ctl :is(.track,.time,.rates,.line>.btns:not(.mine)){display:none}
+.vp.bili .ctl{padding-top:6px}
+.vp.bili .line .mine{margin-left:auto}
+#app[data-mode=phone] .vp.bili .ctl{padding-top:0}
+.at{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.at input{width:58px;text-align:center;font-family:var(--num);font-weight:700;font-size:20px;padding:5px 4px}
+.at small{color:var(--dim);font-size:13px;margin-left:4px}
+.say1:empty{display:none}
+#app[data-mode=land] .vp.bili .acts{grid-template-columns:repeat(2,1fr)}
+#app[data-mode=land] .vp.bili .strip .mini{display:none}

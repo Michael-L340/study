@@ -9,7 +9,7 @@ for (const f of all) if (!OK.has(f)) bad.push(`${f}：公开仓库里不该有�
 const text = all.filter(f => /\.(js|mjs|html|css|json|webmanifest|md)$/.test(f) && f !== 'key.json').map(f => [f, rd(f).toString()]);
 const cat = join(R, '../study-data/catalog.json');
 if (existsSync(cat)) { // 书名、集名一个都不能出现
-  const c = JSON.parse(readFileSync(cat)), names = [...c.route.map(r => r.t), ...Object.values(c.books).map(b => b.title), ...c.stages.flatMap(s => s.items.flatMap(x => [x.t, x.o, x.yt]))].filter(t => t && t.length >= 4);
+  const c = JSON.parse(readFileSync(cat)), names = [...c.route.map(r => r.t), ...Object.values(c.books).map(b => b.title), ...[...c.stages, ...(c.extra || []).flatMap(e => e.stages)].flatMap(s => s.items.flatMap(x => [x.t, x.o, x.yt, x.bv])), ...(c.extra || []).flatMap(e => [e.t, e.s])].filter(t => t && t.length >= 4);
   for (const [f, s] of text) for (const n of names) if (s.includes(n)) bad.push(`${f}：出现了资料的名字「${n}」`);
 } else console.log('没找到study-data，跳过书名检查');
 for (const [f, s] of text) if (/github_pat_\w{20}|gh[pousr]_\w{20}|[\w.]+@(gmail|qq|163|outlook)\.com/i.test(s)) bad.push(`${f}：像是钥匙或者邮箱`);
