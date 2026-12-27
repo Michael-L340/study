@@ -4,12 +4,12 @@ const Notes = (() => {
   const pos = n => n.t !== undefined ? UI.clock(n.t) : `第${n.page}页`;
   const posHtml = n => n.t !== undefined ? UI.clock(n.t) : `<span>第</span>${n.page}<span>页</span>`;
 
-  const noText = n => n.rect ? '只画了框，没写字' : '没写字';
+  const noText = n => n.span ? '只划了线' : n.rect ? '只画了框，没写字' : '没写字';
   /** 一条。here：已经在这一集或这本书里，不用再写出处；here为'page'时就在这一页，框在眼前，不用再放小图 */
   function row(n, mini, here) {
     const nm = Store.name(n.on), mark = n.kind === 'mark';
     return `<li class="nr${mark ? ' mk' : ''}" data-note="${n.id}"><button type="button" class="nm" data-open><span class="np num">${posHtml(n)}</span><span class="nt">
-      ${Merge.conflicts(n).length ? '<span class="two" data-both>另一台设备也改过，点开选一份</span>' : ''}${n.text ? `<b class="tx">${esc(n.text)}</b>` : mark ? `<b class="tx">${UI.icon('mark')}书签</b>` : `<b class="tx no">${noText(n)}</b>`}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}${n.rect && !n.quote && here !== 'page' ? `<span class="crop" data-crop="${esc(JSON.stringify([n.on, n.page, n.rect]))}"></span>` : ''}
+      ${Merge.conflicts(n).length ? '<span class="two" data-both>另一台设备也改过，点开选一份</span>' : ''}${n.text ? `<b class="tx">${esc(n.text)}</b>` : mark ? `<b class="tx">${UI.icon('mark')}书签</b>` : `<b class="tx no">${noText(n)}</b>`}${n.quote ? `<q>${esc(Pick.brief(n, 24))}</q>` : ''}${n.rect && !n.quote && here !== 'page' ? `<span class="crop" data-crop="${esc(JSON.stringify([n.on, n.page, n.rect]))}"></span>` : ''}
       ${here ? '' : `<small>${mini || S.sort === 'time' ? esc(Store.isVideo(n.on) ? nm.s + '：' + nm.t : '《' + nm.t + '》') + '，' : ''}${UI.when(n.created)}</small>`}</span></button>
       ${mini ? '' : `<span class="nx"><button type="button" class="ib" data-edit aria-label="改这条">${UI.icon('pen')}</button><button type="button" class="ib" data-del aria-label="删这条">${UI.icon('trash')}</button></span>`}</li>`;
   }
@@ -65,9 +65,10 @@ const Notes = (() => {
   /** 改一条 */
   function edit(id) {
     const n = Store.note(id);
-    UI.sheet('改这条', `<form class="cp">${n.quote ? `<p class="cq">${esc(n.quote)}</p>` : ''}<textarea id="ed" rows="5" autofocus aria-label="批注内容">${esc(n.text)}</textarea><p class="btns"><button class="b red">存下</button><button type="button" class="b" data-x>不改了</button></p></form>`, el => {
+    UI.sheet('改这条', `<form class="cp">${n.quote ? `<p class="cq">${esc(Pick.brief(n))}</p>` : ''}<textarea id="ed" rows="5" autofocus aria-label="批注内容">${esc(n.text)}</textarea><p class="btns"><button class="b red">存下</button><button type="button" class="b" data-x>不改了</button>${n.span && $('.roll.flow') ? '<button type="button" class="b" data-respan>改选的范围</button>' : ''}</p></form>`, el => {
+      const re = $('[data-respan]', el); if (re) re.onclick = () => { const t = $('#ed', el).value.trim(); UI.close(); if (t !== n.text) Store.editNote(id, { text: t }); dispatchEvent(new CustomEvent('study-respan', { detail: id })); };
       $('#ed', el).oninput = e => Store.setDraft({ id, edit: true, x: { on: n.on, text: e.target.value.trim() } });
-      $('form', el).onsubmit = e => { e.preventDefault(); const t = $('#ed', el).value.trim(); UI.close(); if (!t && !n.rect && !n.quote && n.kind !== 'mark') return del(id); if (t !== n.text) Store.editNote(id, { text: t, ...(t && n.kind === 'mark' ? { kind: 'note' } : {}) }); };
+      $('form', el).onsubmit = e => { e.preventDefault(); const t = $('#ed', el).value.trim(); UI.close(); if (!t && !n.rect && !n.span && !n.quote && n.kind !== 'mark') return del(id); if (t !== n.text) Store.editNote(id, { text: t, ...(t && n.kind === 'mark' ? { kind: 'note' } : {}) }); };
     }, () => Store.setDraft(null));
   }
   /** 两台设备改了同一条：两份都列出来，选一份 */

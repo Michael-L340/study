@@ -14,10 +14,15 @@ const Store = (() => {
   const device = /iPhone|iPad|Android/i.test(navigator.userAgent) ? '手机' : '电脑';
 
   let prog = Merge.empty(), notes = Merge.empty();
+  /* 位置分两步记。先记成「只比上一次新一点点」：另一台设备要是有更新的位置，合并时它赢，不会被这台的旧位置盖掉。
+     和云端对过、确实没有更新的，再盖上真正的时间。
+     soft：还没对过的 {编号: [暂用的时间, 真正的时间]}；own：这个浏览器自己记的位置的时间，分得出是不是另一台设备 */
+  let soft = {}, own = {};
+  const addOwn = (id, ...ts) => { own[id] = [...new Set([...(own[id] || []), ...ts])].sort().slice(-50); };
   const prefs = { rate: 1, zoom: 1, zoomD: 1, big: true, bigD: false, fs: 21, toc: V, sort: 'route', kind: 'all' };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s?.prog?.items && s?.notes?.items) { prog = s.prog; notes = s.notes; Object.assign(prefs, s.prefs); }
+    if (s?.prog?.items && s?.notes?.items) { prog = s.prog; notes = s.notes; Object.assign(prefs, s.prefs); soft = s.soft || {}; if (s.own) own = s.own; else for (const id in prog.items) if (prog.items[id].posAt) addOwn(id, prog.items[id].posAt); }
   } catch { /* 浏览器不让存，就只在这次打开时有效 */ }
 
   const subs = new Set();
@@ -27,12 +32,14 @@ const Store = (() => {
     try {
       const s = JSON.parse(localStorage.getItem(KEY)); if (!s?.prog?.items || !s?.notes?.items) return;
       prog = Merge.mergeProgress(prog, s.prog); notes = Merge.mergeNotes(notes, s.notes);
+      for (const id in s.own) addOwn(id, ...s.own[id]);
+      for (const id in s.soft) if (prog.items[id]?.posAt === s.soft[id][0]) soft[id] = s.soft[id];
     } catch { /* 读不出来就用手上这份 */ }
   };
   const flush = () => {
     clearTimeout(saveTimer); saveTimer = 0; if (!dirty) return;
     pull();
-    try { localStorage.setItem(KEY, JSON.stringify({ prog, notes, prefs })); dirty = false; if (full) { full = false; emit(); } }
+    try { localStorage.setItem(KEY, JSON.stringify({ prog, notes, prefs, soft, own })); dirty = false; if (full) { full = false; emit(); } }
     catch { if (!full) { full = true; emit(); UI.toast('没存上，浏览器不让存。去设置里下载一份备份，免得丢'); } }
   };
   const save = () => { dirty = true; if (!saveTimer) saveTimer = setTimeout(flush, 250); };
@@ -76,12 +83,33 @@ const Store = (() => {
   };
   /** 「继续学习」去哪。全看完了返回null */
   const pagesOf = Object.fromEntries(Object.values(B).map(b => [b.id, b.pages]));
-  const resume = () => Merge.resume({ ...prog, items: Object.fromEntries(Object.entries(prog.items).filter(([id]) => known(id))) }, flat, pagesOf);
+  const resume = () => Merge.resume({ ...prog, items: Object.fromEntries(Object.entries(prog.items).filter(([id]) => known(id)).map(([id, x]) => [id, isSoft(id, x.posAt) ? { ...x, posAt: soft[id][1] } : x])) }, flat, pagesOf);
   /** 这一页上开始的第一章；这页没有新的章，就是前面最近的一章 */
   const chapterAt = (id, p) => { const on = B[id].toc.find(x => x[1] === p); if (on) return on; let c = null; for (const x of B[id].toc) if (x[1] <= p) c = x; else break; return c; };
 
   /* ---------- 写进度 ---------- */
-  const setPos = (id, pos, dur) => { prog = Merge.setPos(prog, id, { type: isVideo(id) ? 'video' : 'book', pos: isVideo(id) ? Math.round(pos) : pos, dur, now: now() }); changed(isVideo(id) ? 3e5 : 6e4); };
+  const isSoft = (id, at) => !!at && soft[id]?.[0] === at;
+  const stampPos = (id, posAt) => { prog = { ...prog, items: { ...prog.items, [id]: { ...item(id), posAt } } }; };
+  const setPos = (id, pos, dur) => {
+    const was = item(id), at = Merge.stamp(0, was?.posAt, was?.done?.at);
+    prog = Merge.setPos(prog, id, { type: isVideo(id) ? 'video' : 'book', pos: isVideo(id) ? Math.round(pos) : pos, dur, now: now() });
+    soft[id] = [at, item(id).posAt]; stampPos(id, at); changed(isVideo(id) ? 3e5 : 6e4);
+  };
+  /** 对过了：还是这台的位置最新的，盖上真正的时间 */
+  const firm = () => {
+    const ids = Object.keys(soft); if (!ids.length) return;
+    for (const id of ids) if (isSoft(id, item(id)?.posAt)) { const at = Merge.stamp(Date.parse(soft[id][1]), soft[id][0]); stampPos(id, at); addOwn(id, at); }
+    soft = {}; dirty = true; flush();
+  };
+  /** 打开一集一本时用：每问一次，有另一台设备的、没见过的新位置就返回那一条。cold：网址里的旧页码打开的，连已经同步下来的也算没见过 */
+  const watch = (id, cold) => {
+    let seen = cold ? '' : item(id)?.posAt || '';
+    return () => {
+      const c = Sync.cloud(id), x = [item(id), c].find(x => x?.posAt > seen && !isSoft(id, x.posAt) && !own[id]?.includes(x.posAt));
+      for (const y of [c, x]) if (y?.posAt > seen) seen = y.posAt;
+      return x;
+    };
+  };
   /** 只改看过没看过，不动位置。看完的、标了没看的，下次打开从头放，这由Merge.startAt判断 */
   const setDone = (id, v) => { if (done(id) === v && item(id)?.done) return; prog = Merge.setDone(prog, id, v, { type: isVideo(id) ? 'video' : 'book', now: now() }); changed(); };
   const setPages = (id, a, b, v) => { prog = Merge.setPages(prog, id, a, b, v, { now: now() }); changed(); };
@@ -129,7 +157,7 @@ const Store = (() => {
      写的时候云端刚好被另一台改过，GitHub会拒绝，那就重新读、重新合并，不会互相盖掉。 */
   const Sync = (() => {
     const GAPS = 15e3, seen = {}; // seen：每个文件读到或写成的那一版 {sha, file}
-    let state = 'busy', due = Infinity, timer = 0, last = 0, going = null, at = 0, broken = [];
+    let down = 0, state = 'busy', due = Infinity, timer = 0, last = 0, going = null, at = 0, broken = [];
     // unsent：有没有还没传上去的。记在本机，关掉再开也知道
     let unsent = false; try { unsent = !!localStorage.getItem(KEY + '-unsent'); } catch { /* 读不到就当没有 */ }
     let dirtyUp = unsent;
@@ -160,7 +188,7 @@ const Store = (() => {
         if (p === 'progress.json') prog = m; else notes = m;
         seen[p] = { sha: tree[p], file }; save(); emit();
       }
-      const mine = split();
+      firm(); const mine = split();
       for (const p in mine) {
         if (broken.includes(p)) continue;
         const was = seen[p]; if (was ? Merge.canon(mine[p]) === Merge.canon(was.file) : !Object.keys(mine[p].items).length) continue;
@@ -170,14 +198,16 @@ const Store = (() => {
       }
       return true;
     };
+    /** 断网超过一分钟，就是真的在离线看：位置照实际时间算。刚断一下的不算，等对过再说 */
+    const cut = () => { down ||= Date.now(); if (Date.now() - down > 6e4) firm(); };
     const once = async () => {
-      if (!Hub.ready) return set('key'); if (!navigator.onLine) return set('off');
+      if (!Hub.ready) return set('key'); if (!navigator.onLine) { cut(); return set('off'); }
       last = Date.now(); dirtyUp = false; set('busy');
       try {
         for (let i = 0; ; i++) { if (await round()) break; if (i === 2) throw new Error('云端一直在变'); await nap(700 * (i + 1)); }
-        at = Date.now(); if (!dirtyUp && !broken.length) mark(false); set(dirtyUp ? 'busy' : broken.length ? 'broken' : 'ok');
+        at = Date.now(); down = 0; if (!dirtyUp && !broken.length) mark(false); set(dirtyUp ? 'busy' : broken.length ? 'broken' : 'ok');
       } catch (e) {
-        dirtyUp = true; console.warn('同步没成功', e.status ?? '', e.message);
+        dirtyUp = true; cut(); console.warn('同步没成功', e.status ?? '', e.message);
         const shut = e.status === 401 || e.status === 404 || (e.status === 403 && !e.busy);
         set(e.status === 0 ? 'off' : shut ? 'key' : e.status === -1 ? 'old' : 'wait'); plan(shut || e.status === -1 ? 3e5 : 6e4);
       }
@@ -188,17 +218,19 @@ const Store = (() => {
     const soon = () => { if (dirtyUp) plan(3e3); };
     const start = () => {
       run(); setInterval(() => { if (!document.hidden) plan(0, 3e5); }, 6e4);
-      addEventListener('online', () => plan(500, 0)); addEventListener('offline', () => set('off'));
+      addEventListener('online', () => plan(500, 0)); addEventListener('offline', () => { cut(); set('off'); });
       document.addEventListener('visibilitychange', () => { if (document.hidden) { if (dirtyUp) run(); } else plan(300); });
     };
-    return { touch, soon, start, now: () => plan(0, 0), get state() { return full ? 'full' : state; }, get pending() { return unsent; }, forget: () => mark(false), get at() { return at; } };
+    return { touch, soon, start, now: () => plan(0, 0), get state() { return full ? 'full' : state; }, get pending() { return unsent; }, forget: () => mark(false), get at() { return at; },
+      /** 云端那份里这一条的进度 */
+      cloud: id => seen['progress.json']?.file.items[id] };
   })();
 
   const setPref = (k, v) => { prefs[k] = v; save(); };
 
   return {
     C, V, L, B, lessons, flat, flatAt, routeAt, item, isVideo, done, pageRead, pagesRead, posOf, spotOf, lenOf, frac, routeStat, name, nextTodo, resume, chapterAt,
-    setPos, setDone, setPages, upTo, markUpTo,
+    setPos, watch, setDone, setPages, upTo, markUpTo,
     live, trash, byPlace, notesOn, note, newId, addNote, setDraft, loadDraft, editNote, removeNote, restoreNote, chooseNote,
     Sync, flush, setPref,
     /** 退出登录：清掉这台设备上的记录 */

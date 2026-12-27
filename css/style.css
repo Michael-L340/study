@@ -347,7 +347,7 @@ button.nm:hover .tx{text-decoration:underline;text-underline-offset:4px}
 #app[data-mode=phone] .writing :is(.acts,.ctl){display:none}
 /* 手机上写批注：画面缩小、回看条收起，按钮留在键盘上面 */
 #app[data-mode=phone] .vp.writing .screen{height:118px}
-#app[data-mode=phone] .vp.writing :is(.rvh,.nextup,.ask){display:none}
+#app[data-mode=phone] .vp.writing :is(.rvh,.nextup,.ask,.away){display:none}
 #app[data-mode=phone] .vp.writing .nb{padding-top:8px}
 #app[data-mode=phone] .vp.writing textarea{height:92px}
 #app:is([data-mode=desk],[data-mode=mid]) .vp.writing .screen{height:min(calc((var(--aw) - 252px)*.5625),calc(var(--ah)*.3))}
@@ -355,11 +355,11 @@ button.nm:hover .tx{text-decoration:underline;text-underline-offset:4px}
 #app:is([data-mode=desk],[data-mode=mid]) .vp.writing textarea{height:96px}
 
 /* 电脑：批注放右边一栏 */
-#app[data-mode=wide] .vp{display:grid;grid-template:auto auto auto auto auto auto minmax(0,1fr)/minmax(0,1fr) 340px}
+#app[data-mode=wide] .vp{display:grid;grid-template:auto auto auto auto auto auto auto minmax(0,1fr)/minmax(0,1fr) 340px}
 #app[data-mode=wide] .vp>*{grid-column:1}
 #app[data-mode=wide] .vp .vb{display:contents}
 #app[data-mode=wide] .vp .vtabs{display:none}
-#app[data-mode=wide] .vp .cuebox{display:block!important;grid-column:1;grid-row:7}
+#app[data-mode=wide] .vp .cuebox{display:block!important;grid-column:1;grid-row:8}
 #app[data-mode=wide] .vp .nb{grid-column:2;grid-row:1/-1;border-left:1px solid var(--line);min-height:0}
 #app[data-mode=wide] .vp .nl{display:block}
 #app[data-mode=wide] .vp .nb h2{display:block}
@@ -387,7 +387,7 @@ button.nm:hover .tx{text-decoration:underline;text-underline-offset:4px}
 .mini span{color:var(--dim)}
 #app[data-mode=land] .vp .acts button{min-height:50px}
 #app[data-mode=land] .vp .vb{display:none}
-#app[data-mode=land] .vp :is(.nextup,.ask){grid-row:3;z-index:2;align-self:start;padding:8px 10px;font-size:14px}
+#app[data-mode=land] .vp :is(.nextup,.ask,.away){grid-row:3;z-index:2;align-self:start;padding:8px 10px;font-size:14px}
 #app[data-mode=land] .vp.writing .vb{display:block;grid-column:2;grid-row:1/-1;z-index:3;background:var(--paper)}
 #app[data-mode=land] .vp.writing .nb{padding:0 10px}
 #app[data-mode=land] .rv{flex-wrap:wrap;padding:0 4px}
@@ -585,3 +585,51 @@ button.nm:hover .tx{text-decoration:underline;text-underline-offset:4px}
 .zi{position:relative;overflow:hidden;margin:auto;background:#fff}
 .zoomer .btns{flex:none;display:flex;gap:10px;justify-content:space-between;padding:10px 14px;color:var(--moon)}
 .zoomer .b{border-color:var(--seam)}
+
+/* ---------- 选一段字 ---------- */
+:root{--pick:#ffd6c8}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--pick:#5c2917}}
+:root[data-theme=dark]{--pick:#5c2917}
+.flow{isolation:isolate}
+.flow{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow-x:clip}
+.flow.mouse{user-select:text;-webkit-user-select:text}
+.flow ::selection{background:var(--pick)}
+.sel{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.sel i{position:absolute;background:var(--pick)}
+.hd{position:absolute;left:-22px;top:0;width:44px;height:calc(var(--h) + 26px);z-index:2;touch-action:none;cursor:ew-resize}
+.hd.at-a{top:-26px}
+.hd::before{content:"";position:absolute;left:21px;width:2.5px;height:var(--h);background:var(--red)}
+.hd::after{content:"";position:absolute;left:14px;width:16px;height:16px;border-radius:50%;background:var(--red)}
+.hd.at-a::before{top:26px}.hd.at-a::after{top:12px}
+.hd.at-b::before{top:0}.hd.at-b::after{top:calc(var(--h) - 2px)}
+.fp .pin{outline:3px solid var(--red);outline-offset:-1px}
+.ul{text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:.32em;text-decoration-skip-ink:none;cursor:pointer}
+.ul.lit{background:var(--tint)}
+.ul.end{position:relative}
+.ul.end::after{content:"";position:absolute;right:-.12em;top:.02em;width:.34em;height:.34em;border-radius:50%;background:var(--red)}
+.fp .inr{position:relative}
+.fp .toc.inr::before{left:-10px}
+.fp .inr::before{content:"";position:absolute;z-index:1;left:0;top:0;bottom:0;width:4px;background:var(--red)}
+.marks g.bar path{stroke-width:calc(4px/var(--k,1))}
+.pickbar{flex:none;padding:9px 16px 10px;background:var(--red);color:var(--onred)}
+.pickbar .say{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;font-size:14px;line-height:1.5;margin-bottom:7px}
+.pickbar .say b{font-size:16px}
+.pickbar .btns{flex-wrap:nowrap;gap:6px}
+.pickbar .b{border-color:currentColor;padding:0 10px;flex:1 1 auto}
+.pickbar .b.main{background:var(--onred);color:var(--redink);border-color:var(--onred);font-weight:700}
+:root[data-theme=dark] .pickbar .b.main{color:var(--red)}
+.pickbar .ib:hover{background:none}
+.away{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;padding:8px 16px;background:var(--ink);color:var(--paper);font-weight:700}
+.away .b{border-color:currentColor;font-weight:400}
+.bp:has(.away:not([hidden])):not(.choosing,.drawing,.writing) :is(.ctl,.acts){display:none!important} /* 先答完这一句再出工具栏，不然会盖住 */
+.view:has(.flow){overflow-x:hidden}
+.choosing :is(.ctl,.acts,.away),.choosing .stat{display:none!important}
+.bp.writing :is(.pickbar,.away){display:none!important}
+.cp .cq b{color:var(--red);margin-right:8px}
+#app:is([data-mode=mid],[data-mode=desk],[data-mode=wide]) .pickbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 20px}
+#app:is([data-mode=mid],[data-mode=desk],[data-mode=wide]) .pickbar .say{margin:0}
+#app[data-mode=land] .bp :is(.pickbar,.away){grid-column:1;grid-row:3;z-index:4}
+#app[data-mode=land] .pickbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 14px}
+#app[data-mode=land] .pickbar .say{margin:0}
+#app[data-mode=land] .pickbar .say>span:last-child{display:none}
+#app[data-mode=land] .away{padding:4px 14px}

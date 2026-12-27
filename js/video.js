@@ -15,6 +15,7 @@ const Video = (() => {
       <div class="rvh"></div>
       <div class="screen"><div class="player"></div></div>
       <p class="ask" hidden></p>
+      <div class="away" hidden><p></p><p class="btns"><button type="button" class="b" data-do="hop">跳过去</button><button type="button" class="b" data-do="stick">留在这里</button></p></div>
       <div class="ctl">
         <div class="track" role="slider" tabindex="0" aria-label="播放位置" aria-valuemin="0"><i class="rail"></i><i class="fill"></i><span class="ticks"></span><i class="knob"></i><span class="peek" hidden></span></div>
         <div class="line"><p class="time"><b class="num now"></b><span class="num all"></span></p>
@@ -34,13 +35,22 @@ const Video = (() => {
     const vp = $('.vp', el), track = $('.track', el), list = $('.cues', el), host = $('.compose', el), ask = $('.ask', el);
 
     const say = (html, on) => { ask.hidden = !html; ask.innerHTML = html || ''; if (on) $('button', ask).onclick = on; };
+    /* 另一台设备看到了更新的地方：先问一句，没选之前不记这台的位置，和书页一样 */
+    let away = null, news = Store.watch(id);
+    const elsewhere = () => {
+      if (gone || look) return; const c = news(); if (!c) return;
+      away = Math.abs(c.pos - P.time()) > 10 && !Store.done(id) ? c.pos : null;
+      $('.away p', el).innerHTML = `另一台设备看到了<b class="num">${UI.clock(c.pos)}</b>`; $('.away', el).hidden = away === null;
+    };
+    const count = t => { elsewhere(); if (!look && away === null) Store.setPos(id, t, D); };
+    const settleAway = hop => { const to = away; away = null; $('.away', el).hidden = true; if (hop) jump(to, P.playing()); saved = P.time(); count(saved); };
     const P = Player.open($('.player', el), x, { start: T0, rate: Store.prefs.rate, on: {
       ready(d) { D = d; paintTime(P.time()); ticks(); },
       tick(t) {
         paintTime(t);
         if (!P.playing()) return;
         played++;
-        if (!look && !held && played > 10 && Math.abs(t - saved) >= 5) { saved = t; Store.setPos(id, t, D); }
+        if (!look && !held && played > 10 && Math.abs(t - saved) >= 5) { saved = t; count(t); }
         if (t >= D - 3 && !Store.done(id)) Store.setDone(id, true);
       },
       state(s) {
@@ -49,13 +59,13 @@ const Video = (() => {
         vp.dataset.state = s;
         if (s === 'pause') keep();
       },
-      ended() { if (!look) Store.setPos(id, 0, D); saved = 0; played = 0; if (!Store.done(id)) Store.setDone(id, true); nextUp(); },
+      ended() { count(0); saved = 0; played = 0; if (!Store.done(id)) Store.setDone(id, true); nextUp(); },
       rate(r) { rates(r); },
       blocked() { if (state !== 'play') say('点一下上面的画面，开始播放'); },
       trouble(m, url, again) { say(`<span>${esc(m)}</span>${again ? '<button type="button" class="b">重试</button>' : ''}<a class="b" target="_blank" rel="noopener" href="${esc(url)}">去YouTube打开</a>`, again && (() => { say(''); again(); })); },
     } });
     const rates = r => { $$('[data-rate]', el).forEach(b => b.setAttribute('aria-pressed', +b.dataset.rate === r)); $('.rt b', el).textContent = r + '×'; };
-    const keep = () => { if (!look && !held && played > 10 && P.seen() < D - 5) { saved = P.seen(); Store.setPos(id, saved, D); } Store.Sync.soon(); };
+    const keep = () => { if (!look && !held && played > 10 && P.seen() < D - 5) { saved = P.seen(); count(saved); } Store.Sync.soon(); };
 
     /* ---------- 时间和进度条 ---------- */
     let drag = null;
@@ -140,7 +150,7 @@ const Video = (() => {
     const links = () => { const t = Math.floor(P.time()); const y = $('[data-yt]', el), b = $('[data-bili]', el); y.href = `https://www.youtube.com/watch?v=${x.yt}&t=${t}s`; if (b) b.href = `https://www.bilibili.com/video/${x.bv}?p=${x.p}&t=${t}`; };
     $('.links', el).addEventListener('pointerdown', links);
 
-    const act = { play: () => (P.playing() ? P.pause() : P.play()), back5: () => jump(P.time() - 5, P.playing()), fwd5: () => jump(P.time() + 5, P.playing()), mark, note: write, rate: () => setRate(RATES[(RATES.indexOf(Store.prefs.rate) + 1) % RATES.length]), next: () => App.go(Store.isVideo(nid) ? nid : `${nid}-p${Store.posOf(nid)}`, { play: P.playing() }) };
+    const act = { play: () => (P.playing() ? P.pause() : P.play()), back5: () => jump(P.time() - 5, P.playing()), fwd5: () => jump(P.time() + 5, P.playing()), mark, note: write, hop: () => settleAway(true), stick: () => settleAway(false), rate: () => setRate(RATES[(RATES.indexOf(Store.prefs.rate) + 1) % RATES.length]), next: () => App.go(Store.isVideo(nid) ? nid : `${nid}-p${Store.posOf(nid)}`, { play: P.playing() }) };
     const setRate = r => { Store.setPref('rate', r); P.rate(r); rates(r); };
     vp.addEventListener('click', e => {
       const b = e.target.closest('[data-do],[data-rate],[data-tab],[data-back],.seen'); if (!b || b === vp) return;
@@ -154,12 +164,12 @@ const Video = (() => {
     rates(Store.prefs.rate);
     paintTime(T0); draw();
     if (opt.play) P.play();
-    const off = Store.on(draw), hide = () => { if (document.hidden) keep(); };
+    const off = Store.on(() => { elsewhere(); draw(); }), hide = () => { if (document.hidden) keep(); };
     document.addEventListener('visibilitychange', hide);
     return {
       same: n => n.v === 'video' && n.id === id,
       focus(n, o) { const back = look && !o.review; look = !!o.review; if (o.note) { lit = o.note; draw(); } if (o.t !== undefined) jump(o.t, true); else if (back) jump(Store.posOf(id), true); },
-      stay() { look = false; saved = P.time(); Store.setPos(id, saved, D); },
+      stay() { look = false; news = Store.watch(id); settleAway(false); },
       resize() { const r = list.children[now]; if (r && follow) center(r, true); },
       key(e) { const f = { ' ': act.play, ArrowLeft: act.back5, ArrowRight: act.fwd5, b: mark, B: mark, n: write, N: write }[e.key]; if (f && !(e.key === ' ' && e.target.closest?.('button'))) { e.preventDefault(); f(); } },
       leave() { if ($('textarea', host)?.value.trim()) { was = false; $('form', host).requestSubmit(); } Store.setDraft(null); keep(); gone = true; off(); document.removeEventListener('visibilitychange', hide); P.destroy(); },

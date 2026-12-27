@@ -1,7 +1,7 @@
 /* 启动：装好离线外壳 → 输过密码就直接进，没输过就先输密码 → 取目录 → 打开网站。
    网站本身是公开的空壳，书名、书和批注都在输对密码以后才从私有仓库取。 */
 (async () => {
-  const main = $('#main'), parts = ['pages', 'store', 'player', 'home', 'toc', 'video', 'book', 'notes', 'settings', 'app'];
+  const main = $('#main'), parts = ['pages', 'store', 'player', 'home', 'toc', 'video', 'pick', 'book', 'notes', 'settings', 'app'];
   const script = n => new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${n}.js`; s.onload = ok; s.onerror = () => no(new Error(n)); setTimeout(() => no(new Error(n)), 20000); document.head.append(s); });
 
   /** 有新版就在打开的这一刻换上，用着的时候不换 */
