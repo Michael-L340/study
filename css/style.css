@@ -634,14 +634,15 @@ button.nm:hover .tx{text-decoration:underline;text-underline-offset:4px}
 #app[data-mode=land] .pickbar .say>span:last-child{display:none}
 #app[data-mode=land] .away{padding:4px 14px}
 
-/* ---------- 用B站播放器的视频：它自己带进度条和倍速，这边只留能用的 ---------- */
-.vp.bili .ctl :is(.track,.time,.rates,.line>.btns:not(.mine)){display:none}
-.vp.bili .ctl{padding-top:6px}
-.vp.bili .line .mine{margin-left:auto}
-#app[data-mode=phone] .vp.bili .ctl{padding-top:0}
+/* ---------- 用B站播放器的视频：时间是估的，所以多一个「对准」 ---------- */
+.vp.bili .time .now::before{content:"约";font:400 14px/1 var(--zh);margin-right:4px;color:var(--haze)}
+.ask.soft{background:#2a2521;color:#f3ede6;font-weight:400;font-size:15px;padding:6px 14px}
+.bcover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:4px;width:100%;color:#f3ede6}
+.bcover b{font-size:40px;line-height:1.1}
+.bcover span{color:var(--haze)}
+.aligning .cues{background:var(--tint)}
+#app[data-mode=land] .vp.bili [data-do=align]{display:none} /* 横着没有字幕列表，没法对 */
 .at{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .at input{width:58px;text-align:center;font-family:var(--num);font-weight:700;font-size:20px;padding:5px 4px}
 .at small{color:var(--dim);font-size:13px;margin-left:4px}
 .say1:empty{display:none}
-#app[data-mode=land] .vp.bili .acts{grid-template-columns:repeat(2,1fr)}
-#app[data-mode=land] .vp.bili .strip .mini{display:none}

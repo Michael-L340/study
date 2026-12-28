@@ -66,18 +66,47 @@ const Player = (() => {
   }
 
   /* B站的内嵌播放器。它不往外报播到第几秒，也不听外面的暂停和跳转，能做的只有：从第几秒开始重新打开。
-     所以time()是最近一次点开的地方；guess()按时间往后估，只拿来当「写在第几分几秒」的初始值。 */
-  function bili(host, x, { start, on }) {
-    let last = start, t0 = 0, f; const finger = matchMedia('(hover:none)').matches; // 手机不让自动放，要再点一下画面才开始
-    const load = play => { host.innerHTML = `<iframe src="https://player.bilibili.com/player.html?isOutside=true&bvid=${x.bv}&p=${x.p || 1}&t=${Math.floor(last)}&autoplay=${play ? 1 : 0}&danmaku=0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-presentation" title="B站播放器"></iframe>`; f = host.firstChild; t0 = play && !finger ? Date.now() : 0; };
-    // 手指点进播放器，就当从这时开始放
-    const tapped = () => setTimeout(() => { if (!t0 && document.activeElement === f) { t0 = Date.now(); on.begin?.(); } });
-    addEventListener('blur', tapped); load(false); on.state('pause');
+     所以时间是自己算的：从画面放起来那一刻开始计时。能察觉的动作都算进去：点进画面、全屏、切到后台。
+     卡顿察觉不到，会慢慢对不上，用align对准。每次重新打开，画面都回到1倍速，这边也跟着回到1倍。 */
+  function bili(host, x, { start, exact, on }) { // exact：从批注跳来的，就从那一秒放；接着上次看的，往前退5秒
+    const finger = matchMedia('(hover:none)').matches, LAG = finger ? 1.5 : 1; // 点了以后到真的放起来，大约差这么久
+    let last = !exact && start > 8 ? start - 5 : start, t0 = 0, speed = 1, f = null, gone = false, full = 0, saved = null; // t0：计时起点，0是没在走
+    const time = () => t0 ? clamp(last + Math.max(0, Date.now() - t0) / 1000 * speed, 0, x.d) : last;
+    const hold = () => { last = time(); t0 = 0; }, run = (lag = 0) => { t0 = Date.now() + lag * 1000; saved = null; on.ask(''); on.state('play'); };
+    const reset = () => { if (speed !== 1) { speed = 1; on.rate(1); } };
+    const load = (play, quiet) => { // quiet：刚建好时页面还没准备好，先不通知
+      hold(); reset(); saved = null;
+      host.innerHTML = `<iframe src="https://player.bilibili.com/player.html?isOutside=true&bvid=${x.bv}&p=${x.p || 1}&t=${Math.floor(last)}&autoplay=${play ? 1 : 0}&danmaku=0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-presentation" title="B站播放器"></iframe>`; const me = f = host.firstChild;
+      if (play) { on.state(finger ? 'pause' : 'wait'); if (finger) on.ask('tap', () => run()); else f.onload = () => { if (!gone && f === me && !t0) run(LAG); }; } else if (!quiet) on.state('pause');
+    };
+    /** 停住：B站的画面从外面停不了，只能先收起来，接着放时再从这里打开 */
+    const cover = () => { hold(); on.tick(last); f = null; host.innerHTML = `<button type="button" class="bcover"><b class="num">${UI.clock(last)}</b><span>停在这里，点一下接着放</span></button>`; host.firstChild.onclick = () => load(true); on.ask(''); on.state('pause'); };
+    /* 手指或鼠标点进了画面：没在放就当开始放；电脑上点画面就是暂停或继续，全屏除外；手机上点一下只是叫出按钮，所以问一句 */
+    const tapped = () => setTimeout(() => {
+      const me = f; if (gone || !f || document.activeElement !== f) return;
+      setTimeout(() => { if (f === me && !document.fullscreenElement) { me.blur(); window.focus(); } }, 350); // 把焦点要回来，下次点画面才察觉得到；要等这一下点完，不然会打断它
+      if (!t0) { // 停住以后又点：多半是接着放，但B站有时点了画面并不接着放，所以留一个退路
+        const again = saved, at = last; run(again ? 0 : LAG);
+        if (again) on.ask('resumed', () => { t0 = 0; last = at; saved = again; on.ask(''); on.tick(at); on.state('pause'); }); return;
+      }
+      if (finger) { on.ask('maybe', () => { hold(); saved = {}; on.ask(''); on.state('pause'); }); return; }
+      const was = { t0, last }, at = time(); setTimeout(() => {
+        if (gone || Date.now() - full < 900 || t0 !== was.t0) return; last = at; t0 = 0; saved = was; on.state('pause');
+        on.ask('paused', () => { ({ t0, last } = was); saved = null; on.ask(''); on.state('play'); });
+      }, 420);
+    });
+    const fs = () => { full = Date.now(); }, away = () => { if (finger && document.hidden && t0) { hold(); saved = {}; on.state('pause'); on.ask('tap', () => run()); } };
+    addEventListener('blur', tapped); document.addEventListener('fullscreenchange', fs); document.addEventListener('visibilitychange', away);
+    const poll = setInterval(() => { if (!t0 || Date.now() < t0) return; const t = time(); on.tick(t); if (t >= x.d) { hold(); on.state('pause'); on.ended(); } }, 250);
+    load(false, true);
     return {
-      kind: 'bili', time: () => last, seen: () => last, dur: () => x.d, playing: () => false, guess: () => Math.min(x.d, last + (t0 ? (Date.now() - t0) / 1000 : 0)),
-      play() { load(true); on.begin?.(); }, pause() {}, rate() {}, full() {}, set(t) { last = t; t0 = Date.now(); on.tick(t); },
-      seek(t, play) { last = clamp(t, 0, x.d); load(play); on.tick(last); if (play) on.begin?.(); },
-      destroy() { removeEventListener('blur', tapped); host.innerHTML = ''; },
+      kind: 'bili', time, seen: time, dur: () => x.d, playing: () => !!t0,
+      play() { if (t0) return; if (finger && f) on.ask('tap', () => run()); else load(true); }, pause: cover,
+      seek(t, play) { t = clamp(t, 0, x.d); t0 = 0; last = t; if (f || play) load(true); else cover(); on.tick(t); },
+      /** 现在正在讲的是第t秒：只拨表，不动画面 */
+      align(t) { last = t; run(); on.tick(t); },
+      rate(r) { hold(); const go = !!f && !saved; speed = r; if (go) t0 = Date.now(); on.rate(r); }, full() {},
+      destroy() { gone = true; clearInterval(poll); removeEventListener('blur', tapped); document.removeEventListener('fullscreenchange', fs); document.removeEventListener('visibilitychange', away); host.innerHTML = ''; },
     };
   }
   return { cues, open: (host, x, o) => (Store.seriesOf(x.id).host === 'bili' ? bili : youtube)(host, x, o) };

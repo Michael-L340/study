@@ -3,25 +3,27 @@ const Video = (() => {
   const RATES = [1, 1.25, 1.5, 2];
 
   function show(el, at, opt) {
-    const x = Store.L[at.id], id = x.id, sr = Store.seriesOf(id), st = sr.stages[x.stage], bili = sr.host === 'bili'; // bili：用B站的播放器，它不报时间，要自己点一下记
+    const x = Store.L[at.id], id = x.id, sr = Store.seriesOf(id), st = sr.stages[x.stage], bili = sr.host === 'bili'; // bili：用B站的播放器，它不报时间，时间是估的
     // 路线上紧接着的一项；最后一集之后就是下一本书
     const nid = Store.flat[Store.flatAt[id] + 1], nx = { id: nid, t: !nid ? '' : Store.isVideo(nid) ? '下一集' : '下一本' }; // 路线上的最后一集后面没有了
     const T0 = opt.t ?? Store.posOf(id);
     let D = Store.lenOf(id), cues = null, now = -1, follow = true, state = 'pause', saved = -99, played = 0, was = false, gone = false, lit = opt.note || '';
     let look = !!opt.review;  // 从批注跳过来看一眼：不改学到的位置
+    let soft = 0;             // 软提示几秒后自己收起
     let held = false;         // 刚手动点过看过没看过：别又被位置盖掉
     el.innerHTML = `<section class="vp${bili ? ' bili' : ''}" data-tab="cues">
       <header class="vt"><button type="button" class="ib" data-back aria-label="返回">${UI.icon('left')}</button><p><b><span class="num">${x.n}</span>${esc(x.t)}</b><small>第${x.stage + 1}段，${esc(st.t)}</small></p><button type="button" class="seen"></button><button type="button" class="hn" data-do="next"${nid ? '' : ' hidden'}>${nx.t}${UI.icon('right')}</button></header>
       <div class="rvh"></div>
       <div class="screen"><div class="player"></div></div>
       <p class="ask" hidden></p>
+      ${bili ? '<p class="ask soft" hidden></p>' : ''}
       <div class="away" hidden><p></p><p class="btns"><button type="button" class="b" data-do="hop">跳过去</button><button type="button" class="b" data-do="stick">留在这里</button></p></div>
       <div class="ctl">
         <div class="track" role="slider" tabindex="0" aria-label="播放位置" aria-valuemin="0"><i class="rail"></i><i class="fill"></i><span class="ticks"></span><i class="knob"></i><span class="peek" hidden></span></div>
         <div class="line"><p class="time"><b class="num now"></b><span class="num all"></span></p>
-          <div class="btns"><button type="button" class="ib" data-do="play" aria-label="播放或暂停"></button><button type="button" class="ib five" data-do="back5" aria-label="退5秒">退5秒</button><button type="button" class="ib five" data-do="fwd5" aria-label="进5秒">进5秒</button></div>
+          <div class="btns"><button type="button" class="ib" data-do="play" aria-label="播放或暂停"></button>${bili ? '<button type="button" class="ib five" data-do="align">对准字幕</button>' : '<button type="button" class="ib five" data-do="back5" aria-label="退5秒">退5秒</button><button type="button" class="ib five" data-do="fwd5" aria-label="进5秒">进5秒</button>'}</div>
           <div class="seg rates" role="group" aria-label="倍速">${RATES.map(r => `<button type="button" data-rate="${r}">${r}${r === 1 ? '倍' : ''}</button>`).join('')}</div>
-          <div class="btns mine">${bili ? `<button type="button" class="b" data-do="here">${UI.icon('mark')}看到这里</button><button type="button" class="b" data-do="finish">${UI.icon('check')}看完了</button>` : `<button type="button" class="b" data-do="mark">${UI.icon('mark')}书签</button>`}<button type="button" class="b red" data-do="note">${UI.icon('pen')}批注</button></div></div>
+          <div class="btns mine"><button type="button" class="b" data-do="mark">${UI.icon('mark')}书签</button><button type="button" class="b red" data-do="note">${UI.icon('pen')}批注</button></div></div>
         <p class="links"><span>${bili ? 'B站' : 'YouTube'}原标题：${esc(x.o)}</span>
           ${bili ? '' : `<a target="_blank" rel="noopener" data-yt>去YouTube看${UI.icon('out')}</a>`}${x.bv ? `<a target="_blank" rel="noopener" data-bili>去B站看${UI.icon('out')}</a>` : '<span>B站没有这一集</span>'}</p>
       </div>
@@ -30,7 +32,7 @@ const Video = (() => {
         <div class="cuebox"><div class="cues scroll" tabindex="-1"><p class="none">正在载入字幕</p></div><button type="button" class="follow" hidden>回到正在讲的</button></div>
         <aside class="nb scroll"><h2>这一集的批注</h2><div class="compose"></div><div class="nl"></div></aside></div>
       <div class="strip"><p class="mini"><b class="num now2"></b><span class="num"></span></p><p class="say"></p></div>
-      <footer class="acts">${bili ? `<button type="button" data-do="here">${UI.icon('mark')}<span>看到这里</span></button><button type="button" class="mine" data-do="note">${UI.icon('pen')}<span>批注</span></button><button type="button" data-do="finish">${UI.icon('check')}<span>看完了</span></button>${nid ? `<button type="button" data-do="next">${UI.icon('right')}<span>${nx.t}</span></button>` : ''}</footer>` : `<button type="button" data-do="play">${UI.icon('play')}<span>播放</span></button><button type="button" data-do="back5">${UI.icon('undo')}<span>退5秒</span></button><button type="button" class="mine" data-do="mark">${UI.icon('mark')}<span>书签</span></button><button type="button" class="mine" data-do="note">${UI.icon('pen')}<span>批注</span></button><button type="button" class="rt" data-do="rate" aria-label="换倍速"><b class="num"></b><span>倍速</span></button><button type="button" data-do="next">${UI.icon('right')}<span>${nx.t}</span></button></footer>`}
+      <footer class="acts"><button type="button" data-do="play">${UI.icon('play')}<span>播放</span></button>${bili ? `<button type="button" data-do="align">${UI.icon('tune')}<span>对准</span></button>` : `<button type="button" data-do="back5">${UI.icon('undo')}<span>退5秒</span></button>`}<button type="button" class="mine" data-do="mark">${UI.icon('mark')}<span>书签</span></button><button type="button" class="mine" data-do="note">${UI.icon('pen')}<span>批注</span></button><button type="button" class="rt" data-do="rate" aria-label="换倍速"><b class="num"></b><span>倍速</span></button>${nid ? `<button type="button" data-do="next">${UI.icon('right')}<span>${nx.t}</span></button>` : ''}</footer>
     </section>`;
     const vp = $('.vp', el), track = $('.track', el), list = $('.cues', el), host = $('.compose', el), ask = $('.ask', el);
 
@@ -44,29 +46,32 @@ const Video = (() => {
     };
     const count = t => { elsewhere(); if (!look && away === null) Store.setPos(id, t, D); };
     const settleAway = hop => { const to = away; away = null; $('.away', el).hidden = true; if (hop) jump(to, P.playing()); saved = P.time(); count(saved); };
-    const P = Player.open($('.player', el), x, { start: T0, rate: Store.prefs.rate, on: {
+    const P = Player.open($('.player', el), x, { start: T0, exact: opt.t !== undefined, rate: Store.prefs.rate, on: {
       ready(d) { D = d; paintTime(P.time()); ticks(); },
       tick(t) {
         paintTime(t);
         if (!P.playing()) return;
         played++;
         if (!look && !held && played > 10 && Math.abs(t - saved) >= 5) { saved = t; count(t); }
-        if (t >= D - 3 && !Store.done(id)) Store.setDone(id, true);
+        if (!bili && t >= D - 3 && !Store.done(id)) Store.setDone(id, true);
       },
       state(s) {
-        state = s; if (s === 'play') say(''); if (bili) return;
+        state = s; if (s === 'play') say('');
         $$('[data-do=play]', el).forEach(b => { b.innerHTML = UI.icon(s === 'pause' ? 'play' : 'pause') + (b.closest('.acts') ? `<span>${s === 'pause' ? '播放' : '暂停'}</span>` : ''); });
         vp.dataset.state = s;
         if (s === 'pause') keep();
       },
-      ended() { count(0); saved = 0; played = 0; if (!Store.done(id)) Store.setDone(id, true); nextUp(); },
+      ended() { count(0); saved = 0; played = 0; if (!Store.done(id)) { Store.setDone(id, true); if (bili) UI.toast('按时间算放完了，标成看过', { t: '撤销', do: () => { held = true; Store.setDone(id, false); } }); } nextUp(); },
       rate(r) { rates(r); },
-      begin() { if (!look && !held) count(P.time()); },
+      ask(k, go) { // B站那边察觉到的事：要点画面、可能暂停了
+        const s = $('.ask.soft', el), T = { tap: ['点一下上面的画面开始放，字幕会跟着走', '已经在放了'], paused: ['画面里点了一下，字幕先停住', '没暂停，接着走'], maybe: ['画面里暂停了吗？', '暂停了，停住字幕'], resumed: ['画面接着放了吧，字幕跟着走', '没在放，停住'] }[k];
+        clearTimeout(soft); s.hidden = !T; if (!T) return; s.innerHTML = `<span>${T[0]}</span><button type="button" class="b">${T[1]}</button>`; $('button', s).onclick = go; if (k === 'maybe' || k === 'resumed') soft = setTimeout(() => { s.hidden = true; }, 6000);
+      },
       blocked() { if (state !== 'play') say('点一下上面的画面，开始播放'); },
       trouble(m, url, again) { say(`<span>${esc(m)}</span>${again ? '<button type="button" class="b">重试</button>' : ''}<a class="b" target="_blank" rel="noopener" href="${esc(url)}">去YouTube打开</a>`, again && (() => { say(''); again(); })); },
     } });
-    const rates = r => { if (bili) return; $$('[data-rate]', el).forEach(b => b.setAttribute('aria-pressed', +b.dataset.rate === r)); $('.rt b', el).textContent = r + '×'; };
-    const keep = () => { if (!bili && !look && !held && played > 10 && P.seen() < D - 5) { saved = P.seen(); count(saved); } Store.Sync.soon(); };
+    const rates = r => { $$('[data-rate]', el).forEach(b => b.setAttribute('aria-pressed', +b.dataset.rate === r)); $('.rt b', el).textContent = r + '×'; };
+    const keep = () => { if (!look && !held && played > 10 && P.seen() < D - 5) { saved = P.seen(); count(saved); } Store.Sync.soon(); };
 
     /* ---------- 时间和进度条 ---------- */
     let drag = null;
@@ -85,7 +90,7 @@ const Video = (() => {
       step: d => jump(P.time() + (Math.abs(d) > 1 ? d * 6 : d * 5), P.playing()),
       end: v => jump(v ? D : 0, P.playing()),
     });
-    const jump = (t, go) => { held = false; $('.nextup', el).hidden = true; follow = true; $('.follow', el).hidden = true; P.seek(t, go || bili); };
+    const jump = (t, go) => { held = false; $('.nextup', el).hidden = true; follow = true; $('.follow', el).hidden = true; P.seek(t, go); };
 
     /* ---------- 字幕 ---------- */
     const idx = t => { let a = 0, b = cues.length - 1, r = -1; while (a <= b) { const m = (a + b) >> 1; if (cues[m][0] <= t + .15) { r = m; a = m + 1; } else b = m - 1; } return r; };
@@ -109,7 +114,12 @@ const Video = (() => {
       list.innerHTML = c.map(([s, t], i) => `<button type="button" class="cue" data-i="${i}"><span class="num">${UI.clock(s)}</span><span>${esc(t)}</span></button>`).join('');
       now = -1; flags(); cue(P.time()); const r = list.children[now]; if (r) center(r, true);
     }, () => { if (!gone) list.innerHTML = '<p class="none">字幕还没存进这台设备，联网后再打开就有。</p>'; });
-    list.addEventListener('click', e => { const b = e.target.closest('.cue'); if (b) jump(cues[+b.dataset.i][0] + .02, true); });
+    list.addEventListener('click', e => {
+      const b = e.target.closest('.cue'); if (!b) return; const t = cues[+b.dataset.i][0] + .02;
+      if (vp.classList.contains('aligning')) { align(false); follow = true; $('.follow', el).hidden = true; P.align(t); } else jump(t, true);
+    });
+    /** 对准：点现在正在讲的那句，只拨表，不重放 */
+    const align = v => { v = v && !!cues; vp.classList.toggle('aligning', v); if (v) { if (vp.dataset.tab !== 'cues') tab('cues'); say('<span>点一下现在正在讲的那句字幕</span><button type="button" class="b">取消</button>', () => align(false)); } else say(''); };
     const loose = () => { if (follow && cues) { follow = false; $('.follow', el).hidden = false; } };
     list.addEventListener('wheel', loose, { passive: true }); list.addEventListener('touchmove', loose, { passive: true });
     $('.follow', el).onclick = () => { follow = true; $('.follow', el).hidden = true; const r = list.children[now]; if (r) center(r); };
@@ -124,13 +134,6 @@ const Video = (() => {
     const clockBox = t => `<p class="at"><input id="at-m" type="text" inputmode="numeric" maxlength="3" value="${Math.floor(t / 60)}" aria-label="分">分<input id="at-s" type="text" inputmode="numeric" maxlength="2" value="${String(Math.floor(t % 60)).padStart(2, '0')}" aria-label="秒">秒<small>照画面上的时间改准</small></p>`;
     const clockOf = () => clamp((+$('#at-m', host).value || 0) * 60 + (+$('#at-s', host).value || 0), 0, D);
     const clockOn = f => $$('.at input', host).forEach(i => { i.onfocus = () => i.select(); i.oninput = f; });
-    /** 看到这里：记下看到几分几秒，下次从这里开始 */
-    const here = () => {
-      if ($('form', host)) return; host.innerHTML = `<form class="cp"><p class="cq"><b>看到这里</b>下次从这里开始</p>${clockBox(P.guess())}<p class="cq say1"></p><p class="btns"><button class="b red">记下</button><button type="button" class="b" data-no>不记了</button></p></form>`; vp.classList.add('writing');
-      const show = () => { $('.say1', host).textContent = cueAt(clockOf()); }, end = () => { host.innerHTML = ''; vp.classList.remove('writing'); }; clockOn(show); show();
-      $('[data-no]', host).onclick = end; $('form', host).onsubmit = e => { e.preventDefault(); const t = clockOf(); P.set(t); held = false; look = false; settleAway(false); end(); UI.toast(`记下了，下次从${UI.clock(t)}开始`); };
-    };
-    const finish = () => { if (!Store.done(id)) Store.setDone(id, true); held = true; nextUp(); };
     function write() {
       if ($('form', host)) return $('textarea', host)?.focus();
       if (bili) return note2();
@@ -144,7 +147,7 @@ const Video = (() => {
       $('textarea', host).onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('form', host).requestSubmit(); if (e.key === 'Escape') { e.stopPropagation(); end(); } };
     }
     function note2() {
-      const key = Store.newId(), g = P.guess(), end = () => { Store.setDraft(null); host.innerHTML = ''; vp.classList.remove('writing'); };
+      const key = Store.newId(), g = P.time(), end = () => { Store.setDraft(null); host.innerHTML = ''; vp.classList.remove('writing'); };
       host.innerHTML = `<form class="cp">${clockBox(g)}<p class="cq say1"></p><textarea rows="4" placeholder="写下你的想法" aria-label="批注内容"></textarea><p class="btns"><button class="b red">存下</button><button type="button" class="b" data-no>不写了</button></p></form>`; vp.classList.add('writing');
       const box = $('textarea', host), x1 = () => { const t = clockOf(), text = box.value.trim(); return { on: id, kind: text ? 'note' : 'mark', t, text, quote: cueAt(t) }; }, show = () => { $('.say1', host).textContent = cueAt(clockOf()); if (box.value.trim()) Store.setDraft({ id: key, x: x1() }); };
       clockOn(show); show(); box.oninput = show; box.focus({ preventScroll: true }); $('[data-no]', host).onclick = end;
@@ -171,8 +174,8 @@ const Video = (() => {
     const links = () => { const t = Math.floor(P.time()); const y = $('[data-yt]', el), b = $('[data-bili]', el); if (y) y.href = `https://www.youtube.com/watch?v=${x.yt}&t=${t}s`; if (b) b.href = `https://www.bilibili.com/video/${x.bv}?p=${x.p}&t=${t}`; };
     $('.links', el).addEventListener('pointerdown', links);
 
-    const act = { here, finish, play: () => (P.playing() ? P.pause() : P.play()), back5: () => jump(P.time() - 5, P.playing()), fwd5: () => jump(P.time() + 5, P.playing()), mark, note: write, hop: () => settleAway(true), stick: () => settleAway(false), rate: () => setRate(RATES[(RATES.indexOf(Store.prefs.rate) + 1) % RATES.length]), next: () => nid && App.go(Store.isVideo(nid) ? nid : `${nid}-p${Store.posOf(nid)}`, { play: P.playing() }) };
-    const setRate = r => { Store.setPref('rate', r); P.rate(r); rates(r); };
+    const act = { align: () => align(!vp.classList.contains('aligning')), play: () => (P.playing() ? P.pause() : P.play()), back5: () => jump(P.time() - 5, P.playing()), fwd5: () => jump(P.time() + 5, P.playing()), mark, note: write, hop: () => settleAway(true), stick: () => settleAway(false), rate: () => setRate(RATES[(RATES.indexOf(+$('[data-rate][aria-pressed=true]', el)?.dataset.rate || 1) + 1) % RATES.length]), next: () => nid && App.go(Store.isVideo(nid) ? nid : `${nid}-p${Store.posOf(nid)}`, { play: P.playing() }) };
+    const setRate = r => { if (!bili) Store.setPref('rate', r); P.rate(r); rates(r); if (bili) UI.toast(`字幕按${r}倍走。画面里的倍速也要调成${r}倍`); };
     vp.addEventListener('click', e => {
       const b = e.target.closest('[data-do],[data-rate],[data-tab],[data-back],.seen'); if (!b || b === vp) return;
       if (b.dataset.do) act[b.dataset.do]();
@@ -181,8 +184,8 @@ const Video = (() => {
       else if (b.dataset.tab && b.closest('.vtabs')) tab(b.dataset.tab);
       else if (b.classList.contains('seen')) { const v = !Store.done(id); Store.setDone(id, v); held = v; played = 0; saved = P.time(); }
     });
-    if (!bili) $$('[data-do=play]', el)[0].innerHTML = UI.icon('play');
-    rates(Store.prefs.rate);
+    $$('[data-do=play]', el)[0].innerHTML = UI.icon('play');
+    rates(bili ? 1 : Store.prefs.rate);
     paintTime(T0); draw();
     if (opt.play) P.play();
     const off = Store.on(() => { elsewhere(); draw(); }), hide = () => { if (document.hidden) keep(); };
@@ -192,7 +195,7 @@ const Video = (() => {
       focus(n, o) { const back = look && !o.review; look = !!o.review; if (o.note) { lit = o.note; draw(); } if (o.t !== undefined) jump(o.t, true); else if (back) jump(Store.posOf(id), true); },
       stay() { look = false; news = Store.watch(id); settleAway(false); },
       resize() { const r = list.children[now]; if (r && follow) center(r, true); },
-      key(e) { const f = { ' ': act.play, ArrowLeft: act.back5, ArrowRight: act.fwd5, b: mark, B: mark, n: write, N: write }[e.key]; if (bili && !'nN'.includes(e.key)) return; if (f && !(e.key === ' ' && e.target.closest?.('button'))) { e.preventDefault(); f(); } },
+      key(e) { const f = { ' ': act.play, ArrowLeft: act.back5, ArrowRight: act.fwd5, b: mark, B: mark, n: write, N: write }[e.key]; if (bili && e.key.startsWith('Arrow')) return; /* 每跳一次都要重新打开画面，不能连着按 */ if (f && !(e.key === ' ' && e.target.closest?.('button'))) { e.preventDefault(); f(); } },
       leave() { if ($('textarea', host)?.value.trim()) { was = false; $('form', host).requestSubmit(); } Store.setDraft(null); keep(); gone = true; off(); document.removeEventListener('visibilitychange', hide); P.destroy(); },
     };
   }
