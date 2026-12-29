@@ -91,7 +91,7 @@ const Player = (() => {
       });
       poll = setInterval(() => {
         if (!ready) return;
-        if (st === 1) { const t = p.getCurrentTime(); stuck = t === last ? stuck + 1 : 0; last = real = t; on.tick(t); if (stuck === 15) pane.show(); if (stuck === 25) fail('画面不动了'); wait = 0; }
+        if (st === 1) { const t = p.getCurrentTime(); if (Date.now() - wantAt < 1500 && Math.abs(t - last) > 2.5) return; /* 刚跳完它报的还是旧位置，拿来用的话连点几下会少跳 */ stuck = t === last ? stuck + 1 : 0; last = real = t; on.tick(t); if (stuck === 15) pane.show(); if (stuck === 25) fail('画面不动了'); wait = 0; }
         else if (st === 3) { if (++wait === 40) { pane.show(); fail('一直在缓冲'); } }
         else if (wantAt && Date.now() - wantAt > 3000 && st !== 3) { wantAt = 0; pane.show(); on.blocked?.(); }
       }, 200);

@@ -1,1 +1,1 @@
-window.VERSION = '261229-b50978';
+window.VERSION = '261229-79670d';
