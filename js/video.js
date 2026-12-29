@@ -135,6 +135,7 @@ const Video = (() => {
     const clockOf = () => clamp((+$('#at-m', host).value || 0) * 60 + (+$('#at-s', host).value || 0), 0, D);
     const clockOn = f => $$('.at input', host).forEach(i => { i.onfocus = () => i.select(); i.oninput = f; });
     function write() {
+      if (document.fullscreenElement) return document.exitFullscreen().then(write, () => {}); // 全屏时写字的框在后面，看不见也点不进去
       if ($('form', host)) return $('textarea', host)?.focus();
       if (bili) return note2();
       const at = P.time(), t = Math.round(at * 10) / 10, q = cueAt(at), key = Store.newId(); was = P.playing(); if (was) P.pause();
@@ -195,7 +196,8 @@ const Video = (() => {
       focus(n, o) { const back = look && !o.review; look = !!o.review; if (o.note) { lit = o.note; draw(); } if (o.t !== undefined) jump(o.t, true); else if (back) jump(Store.posOf(id), true); },
       stay() { look = false; news = Store.watch(id); settleAway(false); },
       resize() { const r = list.children[now]; if (r && follow) center(r, true); },
-      key(e) { const f = { ' ': act.play, ArrowLeft: act.back5, ArrowRight: act.fwd5, b: mark, B: mark, n: write, N: write }[e.key]; if (bili && e.key.startsWith('Arrow')) return; /* 每跳一次都要重新打开画面，不能连着按 */ if (f && !(e.key === ' ' && e.target.closest?.('button'))) { e.preventDefault(); f(); } },
+      key(e) { const f = { ' ': act.play, ArrowLeft: act.back5, ArrowRight: act.fwd5, b: mark, B: mark, n: write, N: write, f: P.full, F: P.full, m: P.mute, M: P.mute }[e.key]; // F全屏、M静音本来归YouTube管，键盘要回来以后得自己接
+        if (bili && e.key.startsWith('Arrow')) return; /* 每跳一次都要重新打开画面，不能连着按 */ if (f && !(e.key === ' ' && e.target.closest?.('button'))) { e.preventDefault(); f(); } },
       leave() { if ($('textarea', host)?.value.trim()) { was = false; $('form', host).requestSubmit(); } Store.setDraft(null); keep(); gone = true; off(); document.removeEventListener('visibilitychange', hide); P.destroy(); },
     };
   }

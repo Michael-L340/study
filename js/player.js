@@ -17,19 +17,60 @@ const Player = (() => {
     window.onYouTubeIframeAPIReady = () => { if (!over) { over = true; clearTimeout(tm); ok(window.YT); } };
     s.src = 'https://www.youtube.com/iframe_api'; s.onerror = bad; tm = setTimeout(bad, 15000); document.head.append(s);
   });
+  /* 跳转、接着放的时候，YouTube会把标题、暂停键、更多视频盖在画面上4秒，官方没有给开关（2026-12-29查过它的代码：一缓冲就显示）。
+     办法：把它的框放大很多倍，再缩回原来的大小来显示，上下留出的黑边裁掉。画面还是那么大，它的字和按钮要么在黑边里，要么小得看不见。
+     鼠标动到画面上、手指点一下画面，就换回原样，它自己的按钮照常能用；下次跳转再收起来。 */
+  const CR = !!navigator.userAgentData, [K, PAD] = CR ? [16, 10] : [4, 8]; // 放大几倍（只能用2、4、8、16，别的倍数画面中间会多一条横线）、上下各留几个画面高。苹果的浏览器放太大费内存，少放一点
+  function quiet(host, x, { p, state, gone }) {
+    const lid = document.createElement('i'), hover = matchMedia('(hover:hover)').matches;
+    let on = false, todo = null, from = null, kind = '', ar = 16 / 9; // todo：正在换尺寸，要做的事先排着
+    lid.className = 'lid'; host.append(lid);
+    const frame = () => $('iframe', host), im = new Image();
+    // 画面真正的宽高比，看它的第一帧就知道：有的短视频是竖的。没有这张图时它会给一张120宽的灰图
+    im.onload = () => { if (im.naturalWidth > 120) ar = im.naturalWidth / im.naturalHeight; if (on && !todo) size(); }; im.src = `https://i.ytimg.com/vi/${x.yt}/frame0.jpg`;
+    const size = () => {
+      const f = frame(); if (!f) return; host.classList.toggle('quiet', on); if (!on) { f.style.cssText = ''; return; }
+      const { width: W, height: H } = host.getBoundingClientRect(), v = Math.min(W, H * ar); // v：画面本来有多宽
+      const w = 2 * Math.round(v * K / 2), h = 4 * Math.round(H * K * (1 + 2 * PAD) / 4), s = v / w; // 取整也是为了不出横线
+      f.style.cssText = `inset:auto;left:${(W - v) / 2}px;top:${(H - h * s) / 2}px;width:${w}px;height:${h}px;max-width:none;transform-origin:0 0;transform:scale(${s})`;
+    };
+    /** 换尺寸。换的那一下会黑一帧，能垫住就先用旧画面垫着，等它排好 */
+    const swap = (v, then) => {
+      on = v; from = null; const q = todo = [then]; let ran = false;
+      const run = () => { if (ran) return; ran = true; if (todo === q) todo = null; if (gone()) return; size(); q.forEach(f => f?.()); };
+      if (!CR || !document.startViewTransition || document.hidden) return run();
+      const t = document.startViewTransition(run); // 旧画面盖多久写在样式表的hold里；实测它60毫秒内排好
+      t.ready.catch(() => {}); t.finished.catch(() => {}); setTimeout(run, 400);
+    };
+    const run = f => { if (todo) todo.push(f); else f(); };
+    const show = then => { if (on) swap(false, then); else if (then) run(then); };
+    lid.onpointerdown = e => { kind = e.pointerType; };
+    lid.onpointermove = e => { if (e.pointerType !== 'mouse') return; from ||= [e.screenX, e.screenY]; if (Math.hypot(e.screenX - from[0], e.screenY - from[1]) > 6) show(); }; // 鼠标没动、只是底下换了东西，不算
+    // 鼠标没动就点：和点YouTube的画面一样，暂停或继续。手指点：把它的按钮叫出来，原地跳一下它就会出来
+    lid.onclick = () => { if (kind === 'mouse') return state() === 1 ? p().pauseVideo() : p().playVideo(); show(() => { if (state() === 1) p().seekTo(p().getCurrentTime(), true); else p().playVideo(); }); };
+    /* 点过画面以后键盘归它管，左右键一跳10秒还弹按钮。把键盘要回来，等这一下点完再要。用Tab键走进去的不管 */
+    let tab = 0; const keys = e => { if (e.key === 'Tab') tab = Date.now(); };
+    const back = () => { if (Date.now() - tab > 500) setTimeout(() => { const f = frame(); if (!gone() && f && document.activeElement === f && document.fullscreenElement !== f) { f.blur(); window.focus(); } }, 350); };
+    if (hover) { addEventListener('blur', back); addEventListener('keydown', keys, true); }
+    const ro = new ResizeObserver(() => { if (on && !todo) size(); }); ro.observe(host);
+    return { run, show, hide(f) { if (on || todo || document.fullscreenElement === frame()) run(f); else swap(true, f); }, off() { ro.disconnect(); removeEventListener('blur', back); removeEventListener('keydown', keys, true); } };
+  }
+
   function youtube(host, x, { start, rate, on }) {
     host.innerHTML = '<div class="yt"></div><p class="load">正在连YouTube</p>';
-    const tip = $('.load', host);
-    let p, dead = false, gone = false, last = start, real = start, D = x.d, poll, st = -1, speed = rate, stuck = 0, wait = 0, wantAt = 0, ready = false, aim = null, slow; // aim：还没连上时点的那一句，连上后从那里开始
+    const tip = $('.load', host), pane = quiet(host, x, { p: () => p, state: () => st, gone: () => gone || !p });
+    let p, dead = false, gone = false, began = false, last = start, real = start, D = x.d, poll, st = -1, speed = rate, stuck = 0, wait = 0, wantAt = 0, ready = false, aim = null, slow; // aim：还没连上时点的那一句，连上后从那里开始
     const url = t => `https://www.youtube.com/watch?v=${x.yt}&t=${Math.floor(t)}s`;
     // 提示放在播放器下面，不盖住播放器
     const fail = (m, again = true) => on.trouble?.(m, url(last), again ? () => { if (!dead && st === 1) dead = true; stuck = wait = 0; go(last); } : null);
     const go = t => {
       last = t; tip.hidden = true; wantAt = Date.now();
       if (!ready) { aim = t; return; }
-      if (dead) { dead = false; p.loadVideoById({ videoId: x.yt, startSeconds: t }); } else { p.seekTo(t, true); p.playVideo(); }
+      if (dead) { dead = false; pane.show(() => p.loadVideoById({ videoId: x.yt, startSeconds: t })); } else calm(() => { p.seekTo(t, true); p.playVideo(); });
     };
-    const lost = () => { if (gone) return; clearTimeout(slow); clearInterval(poll); try { p?.destroy(); } catch { /* 还没载完 */ } p = null; tip.hidden = true; on.state('pause'); on.trouble?.('连不上YouTube，看看翻墙开了没有', url(last), make); };
+    /** 放起来过以后，跳转和接着放都先把画面收干净。第一次放不收：手机上要点它自己的画面才放得起来 */
+    const calm = f => { if (began) pane.hide(f); else pane.run(f); };
+    const lost = () => { if (gone) return; pane.show(); began = false; clearTimeout(slow); clearInterval(poll); try { p?.destroy(); } catch { /* 还没载完 */ } p = null; tip.hidden = true; on.state('pause'); on.trouble?.('连不上YouTube，看看翻墙开了没有', url(last), make); };
     const make = () => { tip.hidden = false; if (!$('.yt', host)) host.insertAdjacentHTML('afterbegin', '<div class="yt"></div>'); loadApi().then(YT => {
       if (gone) return;
       slow = setTimeout(lost, 15000);
@@ -38,30 +79,31 @@ const Player = (() => {
         events: {
           onReady() { ready = true; clearTimeout(slow); tip.hidden = true; D = p.getDuration() || D; p.setPlaybackRate(speed); on.ready(D); const t = aim; aim = null; if (wantAt) wantAt = Date.now(); if (t !== null) { last = t; p[wantAt ? 'loadVideoById' : 'cueVideoById']({ videoId: x.yt, startSeconds: t }); } else if (wantAt) p.playVideo(); },
           onStateChange(e) {
-            st = e.data; if (st === 1) { D = p.getDuration() || D; wantAt = 0; tip.hidden = true; if (p.getPlaybackRate() !== speed) p.setPlaybackRate(speed); }
+            st = e.data; if (st === 1) { began = true; D = p.getDuration() || D; wantAt = 0; tip.hidden = true; if (p.getPlaybackRate() !== speed) p.setPlaybackRate(speed); }
             on.state(st === 1 ? 'play' : st === 3 ? 'wait' : 'pause');
+            if (st < 1 || st === 5) pane.show(); // 放完、还没放：它有自己的画面要给人看
             if (st === 0) on.ended();
           },
-          onError(e) { dead = true; on.state('pause'); const no = [101, 150].includes(e.data); fail(no ? '这一集不让在别的网站里播' : `视频断了，错误${e.data}`, !no); },
+          onError(e) { dead = true; pane.show(); on.state('pause'); const no = [101, 150].includes(e.data); fail(no ? '这一集不让在别的网站里播' : `视频断了，错误${e.data}`, !no); },
           onAutoplayBlocked() { on.blocked?.(); },
           onPlaybackRateChange(e) { on.rate(e.data); },
         },
       });
       poll = setInterval(() => {
         if (!ready) return;
-        if (st === 1) { const t = p.getCurrentTime(); stuck = t === last ? stuck + 1 : 0; last = real = t; on.tick(t); if (stuck === 25) fail('画面不动了'); wait = 0; }
-        else if (st === 3) { if (++wait === 40) fail('一直在缓冲'); }
-        else if (wantAt && Date.now() - wantAt > 3000 && st !== 3) { wantAt = 0; on.blocked?.(); }
+        if (st === 1) { const t = p.getCurrentTime(); stuck = t === last ? stuck + 1 : 0; last = real = t; on.tick(t); if (stuck === 15) pane.show(); if (stuck === 25) fail('画面不动了'); wait = 0; }
+        else if (st === 3) { if (++wait === 40) { pane.show(); fail('一直在缓冲'); } }
+        else if (wantAt && Date.now() - wantAt > 3000 && st !== 3) { wantAt = 0; pane.show(); on.blocked?.(); }
       }, 200);
     }, lost); };
     make();
     return {
       kind: 'youtube', time: () => last, /** 真正播到过的地方；报错、缓冲时不算 */ seen: () => real, dur: () => D, playing: () => st === 1 || st === 3,
-      play() { if (dead) go(last); else { wantAt = Date.now(); p?.playVideo?.(); } }, pause() { wantAt = 0; p?.pauseVideo?.(); },
-      seek(t, play) { t = clamp(t, 0, D || t); last = t; if (!ready) aim = t; if (play || dead) go(t); else p?.seekTo?.(t, true); on.tick(t); },
+      play() { if (dead) go(last); else { wantAt = Date.now(); if (p?.playVideo) calm(() => p.playVideo()); } }, pause() { wantAt = 0; pane.run(() => p?.pauseVideo?.()); },
+      seek(t, play) { t = clamp(t, 0, D || t); last = t; if (!ready) aim = t; if (play || dead) go(t); else if (p?.seekTo) calm(() => p.seekTo(t, true)); on.tick(t); },
       rate(r) { speed = r; p?.setPlaybackRate?.(r); on.rate(r); },
-      full() { host.requestFullscreen?.().catch(() => {}); },
-      destroy() { gone = true; clearInterval(poll); clearTimeout(slow); try { p?.destroy(); } catch { /* 还没载完 */ } host.innerHTML = ''; },
+      full() { if (document.fullscreenElement) document.exitFullscreen(); else host.requestFullscreen?.().catch(() => {}); }, mute() { if (p?.isMuted?.()) p.unMute(); else p?.mute?.(); },
+      destroy() { gone = true; pane.off(); host.classList.remove('quiet'); clearInterval(poll); clearTimeout(slow); try { p?.destroy(); } catch { /* 还没载完 */ } host.innerHTML = ''; },
     };
   }
 
