@@ -4,7 +4,7 @@ const Toc = (() => {
   const flag = n => n ? `<span class="flag" aria-label="${n}条批注和书签">${UI.icon('pen')}<span class="num">${n}</span></span>` : '';
 
   const lesson = (x, cur, cnt) => `<li class="ls${x.id === cur ? ' cur' : ''}" id="ls-${x.id}"><button type="button" class="tick" data-tick="${x.id}" aria-pressed="${Store.done(x.id)}" aria-label="第${x.n}集，${Store.done(x.id) ? '看过，点一下改成没看' : '没看，点一下标成看过'}">${UI.state(Store.done(x.id), Store.frac(x.id))}</button>
-    <button type="button" class="lk" data-go="${x.id}"><span class="num">${x.n}</span><span class="tt">${esc(x.t)}${x.sub ? '' : '<small>没有字幕</small>'}</span>${flag(cnt[x.id])}<span class="len">${UI.span(x.d)}</span></button></li>`;
+    <button type="button" class="lk" data-go="${x.id}"><span class="num">${x.n}</span><span class="tt">${esc(x.t)}${x.sub ? '' : '<small>没有字幕</small>'}</span>${flag(cnt[x.id])}<span class="len">${UI.mins(x.d)}</span></button></li>`;
 
   function lessons(sr, q, cur, cnt) {
     let hit = 0;

@@ -19,6 +19,8 @@ const UI = (() => {
     const m = Math.round(s / 60);
     return m < 60 ? m + '分' : Math.floor(m / 60) + '小时' + (m % 60 ? (m % 60) + '分' : '');
   };
+  /** 5460 → 91分钟。单集的时长都这样写，合计才用上面的span */
+  const mins = s => s ? Math.max(1, Math.round(s / 60)) + '分钟' : '时长不明';
   /** 今天 9:30、昨天、12月3日 */
   const when = iso => {
     const d = new Date(iso), n = new Date();
@@ -138,5 +140,5 @@ const UI = (() => {
     });
   };
 
-  return { clock, span, when, parts, icon, ring, box, state, toast, sheet, close, at, track };
+  return { clock, span, mins, when, parts, icon, ring, box, state, toast, sheet, close, at, track };
 })();

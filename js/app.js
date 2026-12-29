@@ -62,13 +62,20 @@ const App = (() => {
   const syncDot = () => `<span class="sync ${Store.Sync.state}">${syncText()}</span>`;
   const topbar = () => `<header class="bar"><b class="brand">交易学习</b><span class="sy">${syncDot()}</span><button type="button" class="ib" data-set aria-label="设置">${UI.icon('tune')}</button></header>`;
 
+  const zh = window.Intl?.Segmenter && new Intl.Segmenter('zh', { granularity: 'word' }), words = t => (zh ? [...zh.segment(t)].map(w => w.segment) : [...t]);
+  /** 标题和时长。时长靠右，跟标题最后一行同一行；放不下要换行时，带着最后一两个词一起换，不会自己占一行 */
+  const timed = x => {
+    let k = x.t.length; for (const w of words(x.t).reverse()) { if (x.t.length - k >= 4) break; k -= w.length; }
+    const len = x.d ? UI.mins(x.d) : '';
+    return `<span class="tl"><span class="tt">${esc(x.t.slice(0, k))}<span class="nb">${esc(x.t.slice(k))}${len && `<i class="gap" aria-hidden="true">${len}</i>`}</span></span>${len && `<span class="len">${len}</span>`}</span>`;
+  };
   function sideList() {
     const id = at.v === 'video' || at.v === 'book' ? at.id : Store.resume() || Store.flat[0];
     if (at.v === 'toc') return `<h2>学习路线</h2><ol>${Store.C.route.map((r, i) => { const s = Store.routeStat(r), on = r.id === Store.prefs.toc || r.books?.includes(Store.prefs.toc); return `<li><button type="button" class="${on ? 'cur' : ''}" data-toc="${r.id}"><span class="tick">${UI.state(s.over, s.f)}</span><span class="tt">${esc(r.t)}</span></button></li>`; }).join('')}</ol>`;
     if (at.v === 'notes') return Notes.sources();
     if (Store.isVideo(id)) {
       const sr = Store.seriesOf(id), s = sr.stages[Store.L[id].stage];
-      return `<h2>${esc(s.t)}<button type="button" data-toc="${sr.id}">全部${sr.lessons.length}集</button></h2><ol>${s.items.map(x => `<li><button type="button" class="${x.id === id && at.v === 'video' ? 'cur' : ''}" data-go="${x.id}"><span class="tick">${UI.state(Store.done(x.id), Store.frac(x.id))}</span><span class="tt"><span class="num">${x.n}</span>${esc(x.t)}</span></button></li>`).join('')}</ol>`;
+      return `<h2>${esc(s.t)}<button type="button" data-toc="${sr.id}">全部${sr.lessons.length}集</button></h2><ol style="--n:${Math.max(...s.items.map(x => String(x.n).length))}">${s.items.map(x => `<li><button type="button" class="${x.id === id && at.v === 'video' ? 'cur' : ''}" data-go="${x.id}"><span class="tick">${UI.state(Store.done(x.id), Store.frac(x.id))}</span><span class="num no">${x.n}</span>${timed(x)}</button></li>`).join('')}</ol>`;
     }
     const b = Store.B[id], here = Store.chapterAt(id, at.v === 'book' ? page?.page?.() || at.page : Store.posOf(id));
     return `<h2>${esc(b.title)}</h2><ol>${b.toc.map(c => `<li><button type="button" class="lv${Math.min(3, c[2] || 1)}${c === here ? ' cur' : ''}" data-go="${id}-p${c[1]}"><span class="tt">${esc(c[0])}</span><span class="num">${c[1]}</span></button></li>`).join('')}</ol>`;

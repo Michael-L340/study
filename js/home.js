@@ -31,7 +31,7 @@ const Home = (() => {
   const left = id => {
     if (!Store.isVideo(id)) { const b = Store.B[id], p = Store.posOf(id); return { big: `${p}<i>/${b.pages}页</i>`, say: Store.chapterAt(id, p)?.[0] || '' }; }
     const D = Store.lenOf(id), p = Store.posOf(id);
-    return p > 3 ? { big: UI.clock(p), say: `上次看到这里，还剩${UI.span(Math.max(60, D - p))}` } : { big: UI.span(D), say: '还没开始看' };
+    return p > 3 ? { big: UI.clock(p), say: `上次看到这里，还剩${UI.mins(D - p)}` } : { big: UI.mins(D), say: '还没开始看' };
   };
 
   function hero() {
