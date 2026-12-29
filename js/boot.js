@@ -45,7 +45,7 @@
 
   await shell(); clearTimeout(window.bootTimer);
   if (!await Hub.resume()) await door();
-  const had = await Local.get('kv', 'catalog');
+  const had = await Local.get('kv', 'catalog'), was = JSON.stringify(had); // 打开以后网站会往目录里添东西，要先记下原来的样子才好比
   window.CATALOG = had || await catalog();
   wait('正在打开……');
   try { for (const n of parts) await script(n); } catch { main.innerHTML = '<p class="loading">网站没载完整，看看网络。<br><br><button type="button" class="b">再试一次</button></p>'; $('button', main).onclick = () => location.reload(); return; }
@@ -53,5 +53,5 @@
   if (pasted) UI.toast('进来了。这把钥匙只管这台设备，别的设备也要贴一次');
   navigator.storage?.persist?.().catch(() => {});
   // 目录有更新就先存下，下次打开用新的
-  if (had) Hub.json('catalog.json').then(async c => { if (JSON.stringify(c) !== JSON.stringify(had)) { await Local.put('kv', 'catalog', c); UI.toast('资料有更新', { t: '刷新看看', do: () => location.reload() }); } }, () => {});
+  if (had) Hub.json('catalog.json').then(async c => { if (JSON.stringify(c) !== was) { await Local.put('kv', 'catalog', c); UI.toast('资料有更新', { t: '刷新看看', do: () => location.reload() }); } }, () => {});
 })();
